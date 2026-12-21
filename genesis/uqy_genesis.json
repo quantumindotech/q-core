@@ -1,0 +1,35 @@
+{
+  "config": {
+    "chainId": 180810,
+    "homesteadBlock": 0,
+    "eip150Block": 0,
+    "eip155Block": 0,
+    "eip158Block": 0,
+    "byzantiumBlock": 0,
+    "constantinopleBlock": 0,
+    "petersburgBlock": 0,
+    "istanbulBlock": 0,
+    "berlinBlock": 0,
+    "londonBlock": 0,
+    "shanghaiTime": 0,
+    "qstateConsensus": {
+      "period": 3,
+      "epoch": 30000,
+      "nativeCoin": "UTY",
+      "decimals": 8,
+      "pqcRotationRequired": true
+    }
+  },
+  "nonce": "0x0",
+  "timestamp": "0x69480000",
+  "extraData": "0x512d434f524520555159204c312047656e65736973202d203138302044617973",
+  "gasLimit": "0x1c9c380",
+  "difficulty": "0x1",
+  "mixHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "coinbase": "0x0000000000000000000000000000000000000000",
+  "alloc": {
+    "0x5E2839A02B9031180C3DE7C376Fe96118DB6d71E": {
+      "balance": "0x16345785d8a0000"
+    }
+  }
+}

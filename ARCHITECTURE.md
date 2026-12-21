@@ -1,41 +1,22 @@
-# Q-CORE Protocol Architecture — Native Coin, UNY Five Utilities & MATO Governance
+# Q-CORE Master Subsystem & Cycle Placement Matrix
 
-## 1. Core Layer Hierarchy (Native Infrastructure)
+## 1. Canonical Subsystem Placement
 
-| Component | Designation | Architectural Role | Scope |
+| Component | Architectural Placement | Primary Cycle | Current Status |
 | :--- | :--- | :--- | :--- |
-| **UTY** | Universal Treasury Yield | Base Native Coin & Sovereign Treasury Engine | Layer 0 (Native Core) |
-| **UNY** | Utility & Security Vault | Custody, Recovery & Container for the Five Primary Utility Coins | Utility & Security Layer |
-| **UQY** | Execution Vehicle | High-Throughput Consensus & Inclusive Transaction Network | Layer 1 Network |
-| **QSTATE** | Quorum State | Decentralized Consensus & Protocol Governance | Governance Engine |
-| **QMC⁵** | Quantum Master Cooperation | Zero-Point Multi-Asset Standard (`ERC-1155` / Native Multi-Asset) unifying the 5 utilities | Cooperative Settlement Hub |
+| **UTY** | Native Coin Foundation (Layer 0) | Cycle II (Tech & Lab) | Specification & Lab Design |
+| **UNY** | Utility, Vault & Post-Quantum Security | Cycle II (Tech & Lab) | Specification & Lab Design |
+| **UQY** | Network & Consensus Layer (Layer 1) | Cycle II (Tech & Lab) | Architectural Blueprint |
+| **QSTATE** | Governance & Quorum Engine | Cycle I (Foundation) | Constitution & Governance Rules |
+| **QMC⁵** | Multi-Asset Cooperation Standard (`ERC-1155` / Ledger) | Cycle III (Pilot) | Draft Contract (`QMC5Core.sol`) — Unaudited |
+| **5 Utility Coins** | Utility Registry (`Kopi & Tea`, `Sekolah`, `Jamu`, `Music`, `Kuliner`) | Cycle III (Pilot) | Registry Defined — Pending Pilot |
+| **Nusantara NFT** | Cultural Preservation (`Wayang`, `Batik Digital`, `Aksara`, `Phinisi`) | Cycle III (Pilot) | Specification Pending |
+| **MATO** | Contribution & Organic Volunteer Distribution | Cycle III (Pilot) | Formula & Draft Logic Defined |
 
 ---
 
-## 2. The Five Primary Utility Coins (Inside UNY -> QMC⁵)
-
-Designed for universal, inclusive accessibility across all participants (human, AI, robotics, and future digital entities) to fulfill primary daily human needs:
-
-1. **Kopi & Tea Coin:** Preserving and facilitating daily beverage traditions and local community commerce.
-2. **Sekolah Coin:** Guaranteeing sustainable educational funding and academic access for children.
-3. **Jamu & Holistic Care Coin:** Supporting traditional herbal medicine, therapeutic massage, grooming, spa care, and meditation.
-4. **Music Coin:** Empowering universal entertainment, creative royalties, and cultural expression.
-5. **Culinary Coin (Breakfast & Dinner):** Securing daily food accessibility and local culinary ecosystems.
-
----
-
-## 3. Nusantara Cultural Preservation & Maritime Expansion
-
-* **Phase 1 — Cultural Heritage NFTs:**
-  1. **NFT Wayang:** Immutable provenance of Indonesian shadow puppetry heritage.
-  2. **NFT Batik Digital:** Cryptographic preservation of traditional textile motifs and origins.
-  3. **NFT Aksara Nusantara:** Archiving indigenous scripts for future generations.
-* **Phase 2 — Maritime Ecosystem:**
-  * **Koin Bahari & NFT Phinisi:** Dedicated economic empowerment for coastal communities and maritime heritage preservation.
-
----
-
-## 4. Economic Philosophy & MATO Profit-Sharing Governance
-
-* **Self-Funded Public Infrastructure:** Bootstrapped independently without dependency on external venture capital, prioritizing societal utility and decentralized modernization over short-term speculative profit.
-* **MATO System (Organic Volunteer Equity):** Operational compensation and value distribution follow the **MATO** principle—sharing rewards proportionally based on verified effort, sincerity, and contribution rather than rigid corporate hierarchies.
+## 2. Verification & Gatekeeping Protocol
+No subsystem may transition from **Specification** to **Pilot (Cycle III)** or **Integration (Cycle IV)** without:
+1. Completed laboratory test suite and gas/throughput benchmarks (Cycle II).
+2. Independent red-team and PQC cryptographic verification (Cycle II/IV).
+3. Recorded entry in the **Evidence Vault** under `docs/decision-logs/`.
