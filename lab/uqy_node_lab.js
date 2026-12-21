@@ -3,7 +3,6 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-// Load Genesis Specification
 const genesisPath = path.join(__dirname, "../genesis/uqy_genesis.json");
 const genesis = JSON.parse(fs.readFileSync(genesisPath, "utf8"));
 
@@ -11,7 +10,6 @@ const CHAIN_ID = genesis.config.chainId; // 180810
 const CHAIN_ID_HEX = "0x" + CHAIN_ID.toString(16); // 0x2c24a
 const DECIMALS = genesis.config.qstateConsensus.decimals; // 8
 
-// Strict JSON-RPC Allowlist (Section 7 of QSTATE_CONSENSUS_SPEC.md)
 const ALLOWED_METHODS = new Set([
   "eth_chainId",
   "eth_blockNumber",
@@ -21,24 +19,63 @@ const ALLOWED_METHODS = new Set([
   "eth_getTransactionCount",
   "net_version",
   "web3_clientVersion",
+  "uqy_getPqcKeyHash", // Native PQC inspection method
 ]);
+
+function sha256Hex(hexStr) {
+  const clean = hexStr.startsWith("0x") ? hexStr.slice(2) : hexStr;
+  return "0x" + crypto.createHash("sha256").update(Buffer.from(clean, "hex")).digest("hex");
+}
+
+function hashChain(startHex, steps) {
+  let cur = startHex;
+  for (let i = 0; i < steps; i++) {
+    cur = sha256Hex(cur);
+  }
+  return cur;
+}
+
+// Native WOTS+ (67 chunks, w=16) Verification Engine
+function verifyWOTSSignature(msgHashHex, signatureArray, expectedPubKeyHash) {
+  if (!Array.isArray(signatureArray) || signatureArray.length !== 67) {
+    return false;
+  }
+
+  const cleanMsg = msgHashHex.startsWith("0x") ? msgHashHex.slice(2) : msgHashHex;
+  const msgBigInt = BigInt("0x" + cleanMsg);
+  const computedPubKeys = [];
+  let checksum = 0;
+
+  for (let i = 0; i < 64; i++) {
+    const nibble = Number((msgBigInt >> BigInt(252 - i * 4)) & 0x0Fn);
+    checksum += (15 - nibble);
+    computedPubKeys.push(hashChain(signatureArray[i], 15 - nibble));
+  }
+
+  for (let i = 0; i < 3; i++) {
+    const cNibble = (checksum >> (8 - i * 4)) & 0x0F;
+    computedPubKeys.push(hashChain(signatureArray[64 + i], 15 - cNibble));
+  }
+
+  const concatenated = computedPubKeys.map(k => k.slice(2)).join("");
+  const reconstructedRoot = sha256Hex(concatenated);
+  return reconstructedRoot === expectedPubKeyHash;
+}
 
 class UQYNodeLab {
   constructor() {
     this.accounts = new Map();
     this.blocks = [];
-    this.mempool = [];
 
-    // Initialize Genesis Allocations (8-decimal UTY base units)
     for (const [addr, data] of Object.entries(genesis.alloc || {})) {
       const normalized = addr.toLowerCase();
       this.accounts.set(normalized, {
         balance: BigInt(data.balance),
         nonce: 0n,
+        pqcPublicKeyHash: data.pqcPublicKeyHash || null,
       });
     }
 
-    // Genesis Block #0
     this.blocks.push({
       number: 0n,
       hash: "0x" + crypto.createHash("sha256").update(JSON.stringify(genesis)).digest("hex"),
@@ -50,23 +87,33 @@ class UQYNodeLab {
   getAccount(address) {
     const norm = address.toLowerCase();
     if (!this.accounts.has(norm)) {
-      this.accounts.set(norm, { balance: 0n, nonce: 0n });
+      this.accounts.set(norm, { balance: 0n, nonce: 0n, pqcPublicKeyHash: null });
     }
     return this.accounts.get(norm);
+  }
+
+  // Bind initial PQC Root Hash to an account (Cycle II Lab helper)
+  registerAccountPQC(address, initialPQCHash) {
+    const acc = this.getAccount(address);
+    if (acc.pqcPublicKeyHash) {
+      throw new Error("PQC_ALREADY_BOUND: Account already has an active PQC root");
+    }
+    acc.pqcPublicKeyHash = initialPQCHash;
   }
 
   isValidAddress(addr) {
     return typeof addr === "string" && /^0x[0-9a-fA-F]{40}$/.test(addr);
   }
 
-  // Transaction Validation & Execution (Section 6 of QSTATE_CONSENSUS_SPEC.md)
+  computeTxSigningHash(tx) {
+    const payload = `${CHAIN_ID}:${tx.from.toLowerCase()}:${tx.to.toLowerCase()}:${tx.nonce}:${tx.value}:${tx.fee || "1000"}:${tx.nextPQCPublicKeyHash || ""}`;
+    return "0x" + crypto.createHash("sha256").update(payload).digest("hex");
+  }
+
   processTransaction(tx) {
-    // 1. Replay Protection: Strict Chain ID Check (180810)
     if (Number(tx.chainId) !== CHAIN_ID) {
       throw new Error(`REPLAY_PROTECTION: Invalid chainId ${tx.chainId}, expected ${CHAIN_ID}`);
     }
-
-    // 2. Address Format Check
     if (!this.isValidAddress(tx.from) || !this.isValidAddress(tx.to)) {
       throw new Error("INVALID_ADDRESS: Malformed sender or recipient address");
     }
@@ -74,15 +121,29 @@ class UQYNodeLab {
     const sender = this.getAccount(tx.from);
     const recipient = this.getAccount(tx.to);
 
-    // 3. Nonce Check
     const txNonce = BigInt(tx.nonce);
     if (txNonce !== sender.nonce) {
       throw new Error(`INVALID_NONCE: Expected ${sender.nonce}, got ${txNonce}`);
     }
 
-    // 4. Value & Fee Check (8-decimal UTY integer units)
+    // Native Post-Quantum Signature Verification & Mandatory Key Rotation (Cycle II Bridge)
+    if (sender.pqcPublicKeyHash) {
+      if (!tx.pqcSignature || !tx.nextPQCPublicKeyHash) {
+        throw new Error("PQC_REQUIRED: Account protected by WOTS+ requires pqcSignature and nextPQCPublicKeyHash");
+      }
+      if (!/^0x[0-9a-fA-F]{64}$/.test(tx.nextPQCPublicKeyHash) || tx.nextPQCPublicKeyHash === sender.pqcPublicKeyHash) {
+        throw new Error("PQC_INVALID_ROTATION: Must provide a fresh 32-byte nextPQCPublicKeyHash");
+      }
+
+      const signingHash = this.computeTxSigningHash(tx);
+      const isValidPQC = verifyWOTSSignature(signingHash, tx.pqcSignature, sender.pqcPublicKeyHash);
+      if (!isValidPQC) {
+        throw new Error("PQC_SIGNATURE_INVALID: WOTS+ verification failed");
+      }
+    }
+
     const value = BigInt(tx.value);
-    const fee = BigInt(tx.fee || 1000n); // default 0.00001000 UTY fee
+    const fee = BigInt(tx.fee || 1000n);
     if (value < 0n || fee < 0n) {
       throw new Error("INVALID_AMOUNT: Negative value or fee");
     }
@@ -92,16 +153,17 @@ class UQYNodeLab {
       throw new Error(`INSUFFICIENT_FUNDS: Balance ${sender.balance} < required ${totalCost}`);
     }
 
-    // Execute State Transition
+    // Commit State Transition + Atomic PQC Key Rotation
     sender.balance -= totalCost;
     sender.nonce += 1n;
+    if (sender.pqcPublicKeyHash) {
+      sender.pqcPublicKeyHash = tx.nextPQCPublicKeyHash;
+    }
     recipient.balance += value;
 
     const txHash = "0x" + crypto.createHash("sha256").update(JSON.stringify(tx) + Date.now()).digest("hex");
-    const blockNum = BigInt(this.blocks.length);
-
     this.blocks.push({
-      number: blockNum,
+      number: BigInt(this.blocks.length),
       hash: "0x" + crypto.createHash("sha256").update(txHash).digest("hex"),
       transactions: [{ hash: txHash, ...tx }],
       timestamp: BigInt(Math.floor(Date.now() / 1000)),
@@ -110,15 +172,11 @@ class UQYNodeLab {
     return txHash;
   }
 
-  // JSON-RPC Middleware & Dispatcher
   handleRpcRequest(payload) {
     const { jsonrpc, id, method, params = [] } = payload;
-
     if (jsonrpc !== "2.0" || !method) {
       return { jsonrpc: "2.0", id: id || null, error: { code: -32600, message: "Invalid JSON-RPC 2.0 Request" } };
     }
-
-    // Middleware Filter: Block any method outside strict allowlist
     if (!ALLOWED_METHODS.has(method)) {
       return {
         jsonrpc: "2.0",
@@ -137,26 +195,24 @@ class UQYNodeLab {
           result = CHAIN_ID.toString();
           break;
         case "web3_clientVersion":
-          result = "Q-CORE/UQY-Node-Lab/v0.1.0-cycle1";
+          result = "Q-CORE/UQY-Node-Lab/v0.2.0-cycle2-pqc";
           break;
         case "eth_blockNumber":
           result = "0x" + BigInt(this.blocks.length - 1).toString(16);
           break;
-        case "eth_getBalance": {
-          const acc = this.getAccount(params[0]);
-          result = "0x" + acc.balance.toString(16);
+        case "eth_getBalance":
+          result = "0x" + this.getAccount(params[0]).balance.toString(16);
           break;
-        }
-        case "eth_getTransactionCount": {
-          const acc = this.getAccount(params[0]);
-          result = "0x" + acc.nonce.toString(16);
+        case "eth_getTransactionCount":
+          result = "0x" + this.getAccount(params[0]).nonce.toString(16);
           break;
-        }
+        case "uqy_getPqcKeyHash":
+          result = this.getAccount(params[0]).pqcPublicKeyHash;
+          break;
         case "eth_call":
           result = "0x";
           break;
         case "eth_sendRawTransaction": {
-          // Accepts structured lab JSON or hex-encoded JSON payload for offline lab verification
           const raw = params[0];
           const txObj = typeof raw === "string" && raw.startsWith("0x")
             ? JSON.parse(Buffer.from(raw.slice(2), "hex").toString("utf8"))
@@ -172,33 +228,4 @@ class UQYNodeLab {
   }
 }
 
-// Start local HTTP server if executed directly (localhost only, never 0.0.0.0)
-if (require.main === module) {
-  const node = new UQYNodeLab();
-  const PORT = 8545;
-  const server = http.createServer((req, res) => {
-    if (req.method !== "POST") {
-      res.writeHead(405, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: "POST only" }));
-    }
-    let body = "";
-    req.on("data", chunk => (body += chunk));
-    req.on("end", () => {
-      try {
-        const parsed = JSON.parse(body);
-        const response = node.handleRpcRequest(parsed);
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(response));
-      } catch {
-        res.writeHead(400, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }));
-      }
-    });
-  });
-
-  server.listen(PORT, "127.0.0.1", () => {
-    console.log(`🟢 UQY Local Lab Node listening on http://127.0.0.1:${PORT} (ChainID: ${CHAIN_ID} / ${CHAIN_ID_HEX}, UTY Decimals: ${DECIMALS})`);
-  });
-}
-
-module.exports = { UQYNodeLab, CHAIN_ID, CHAIN_ID_HEX, DECIMALS };
+module.exports = { UQYNodeLab, CHAIN_ID, CHAIN_ID_HEX, DECIMALS, sha256Hex, hashChain };
