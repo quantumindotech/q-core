@@ -1,24 +1,67 @@
-# Q-CORE — Master Core Architectural Controller
+# Q-CORE
+## Master Core Architectural Controller
 
-**Q-CORE** is the master architectural repository governing the **UTY (Universal Treasury Yield)** native coin ecosystem, multi-layer protocol infrastructure (`UTY` -> `UNY` -> `UQY`), and `QSTATE` quorum governance.
+Q-CORE is the master architecture and integration layer for the **QSDG / QS / Quantum Indotech ecosystem**.
 
-## 1. Execution Mandate: 180 Days Declaration (720-Day Master Horizon)
-Declared on **11 November 2026**, Q-CORE executes across **four sequential 180-day cycles (180 × 4 = 720 days)**:
+It defines system boundaries, shared architectural principles, interfaces, governance constraints, and evidence requirements across multiple independent projects. Q-CORE is not a token, coin, wallet, blockchain, exchange, or a substitute for the consensus and authorization mechanisms of the systems it coordinates.
 
-1. **Cycle I — Foundation & Governance:** Architectural constitution, governance rules (`QSTATE`), canonical documentation, and legal/domain boundaries.
-2. **Cycle II — Technology & Laboratory:** Native coin core (`UTY`), vault/security layer (`UNY`), network consensus (`UQY`), Post-Quantum Cryptography (PQC), wallet, ledger, and laboratory verification.
-3. **Cycle III — Pilot & Personnel:** Controlled pilot deployment, primary utility testing, `QMC⁵` multi-asset settlement, `MATO` distribution engine, and personnel readiness.
-4. **Cycle IV — Integration & Handover:** Authorized cross-layer integration, adversarial red-teaming, security audits, Evidence Vault sealing, and operational handover.
+## Mission
 
-## 2. Governance & Evidence Discipline
-* **Specification vs. Implementation:** Architectural documentation defines target specifications and design boundaries; it does **not** constitute proof of production completion. Every subsystem requires independent specification, laboratory testing, and verifiable on-chain/cryptographic evidence before advancing cycles.
-* **Strict Domain Isolation:** Native coin infrastructure (`Q-CORE`) remains strictly separated from external ERC-20/tokenization assets (`Digital 8081`, `AKSA`, `QSDT`, `QSDG`). Integration occurs only through traceable governance decisions.
+Build coherent, auditable, interoperable sovereign digital infrastructure—without collapsing distinct projects into one product or making unsupported security, ownership, or maturity claims.
 
-## 3. Repository Structure
-* `README.md` — Master charter, 180-Day cycle declaration, and domain isolation rules.
-* `ARCHITECTURE.md` — Subsystem placement matrix and protocol layer specifications.
-* `contracts/` — Draft smart contract specifications (`QMC5Core.sol`, etc.) awaiting Cycle II/III laboratory verification.
-* `docs/phase-designs/` — `180_DAYS_DECLARATION.md` and sequential cycle milestone registers.
-* `docs/specifications/` — Subsystem technical specifications (`MATO_AND_UNY_SPEC.md`, etc.).
-* `docs/decision-logs/` — Traceable Architectural Decision Records (ADRs).
-* `docs/history/` — Archival registers (`STG v0.2`, `v0.3 Business Domain`).
+## Architectural boundaries
+
+- **Q-CORE** — architecture, integration rules, standards, change control, and cross-project coordination.
+- **UQY** — proposed network and ledger layer; consensus and execution remain governed by UQY's own protocol.
+- **UNY** — wallet and user-access layer; authorization, custody, and recovery rules remain enforced by the wallet system.
+- **UTY** — proposed native utility coin for network gas and settlement. A native coin is not an ERC-20-style token.
+- **QMC** — separate master-coin and Layer #0 network research line; not QTM.
+- **Trisula** — a distinct tokenization project family comprising QSDT, QSDC, QSDG, and QTM. QTM is its master token, not Q-CORE's controller and not a master coin.
+
+These descriptions record architectural intent. They do not imply that every component is implemented, deployed, audited, or production-ready.
+
+## Ecosystem projects
+
+The following repositories are related projects with their own scope and lifecycle. Their inclusion does not imply that Q-CORE owns, controls, endorses, or has audited them.
+
+| Project | Repository |
+|---|---|
+| Quantum Registry (Q-Reg) | [quantumindotech/Quantum-Registry](https://github.com/quantumindotech/Quantum-Registry) |
+| Quantum Forge | [quantumindotech/Quantum](https://github.com/quantumindotech/Quantum) |
+| Quantum Tokenization | [quantumindotech/QuantumTokenization](https://github.com/quantumindotech/QuantumTokenization) |
+| Metaportation | [Sovereign-Titan-Genesis/METAPORTATION](https://github.com/Sovereign-Titan-Genesis/METAPORTATION) |
+| Quorum State | [Sovereign-Titan-Genesis/Quorum-State](https://github.com/Sovereign-Titan-Genesis/Quorum-State) |
+| STG Chain | [Sovereign-Titan-Genesis/STG-Chain](https://github.com/Sovereign-Titan-Genesis/STG-Chain) |
+
+Additional integrations, including any trade engine or bridge, will be listed only after their canonical repositories and interfaces are verified.
+
+## Non-negotiable constraints
+
+1. Q-CORE must not bypass UQY consensus, UNY authorization, treasury quorum, time-locks, or recovery controls.
+2. Cross-project changes require an Architecture Decision Record (ADR), a test plan, an evidence record, and the applicable governance quorum.
+3. No security claim without implementation evidence, reproducible tests, and appropriate independent review.
+4. Unknown code provenance is a release blocker for redistribution or relicensing.
+5. Each project retains its own identity, ownership record, threat model, and release authority.
+
+## Quantum-readiness statement
+
+Post-quantum cryptography (PQC) and quantum readiness are design and research objectives. **This repository does not claim demonstrated quantum resistance or quantum security.** Such claims require specified algorithms, implementation, interoperability testing, cryptographic review, and documented evidence.
+
+## Development status
+
+Q-CORE is in its foundation and architecture-definition phase. The repository currently documents scope and governance foundations; implementation status must be established through committed code, tests, and evidence—not by roadmap language.
+
+## Repository map
+
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Code provenance register](docs/CODE_PROVENANCE.md)
+- [Intellectual property and licensing policy](docs/IP_POLICY.md)
+- [Quantum-readiness policy](docs/QUANTUM_READINESS.md)
+- [Ecosystem map](docs/ECOSYSTEM_MAP.md)
+
+## Working principle
+
+**Proof by Work:** architecture, implementation, tests, evidence, review, and accountable operation. This phrase describes a work-and-evidence principle; it is not a claim that Q-CORE uses Proof-of-Work consensus.
+
+---
