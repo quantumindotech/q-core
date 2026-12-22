@@ -1,0 +1,41 @@
+const assert = require("assert");
+const { NativeQMC6Engine, ASSET_REGISTRY } = require("./qmc6_native_module");
+const GOV = "0x5E2839A02B9031180C3DE7C376Fe96118DB6d71E";
+const MER = "0x1111111111111111111111111111111111111111";
+const PAY = "0x2222222222222222222222222222222222222222";
+const DEV = "0x3333333333333333333333333333333333333333";
+const OPS = "0x4444444444444444444444444444444444444444";
+console.log("=== UJI MIGRASI QMC6 MODEL A + PPM 360 + O(1) + TIMELOCK ===");
+let passed = 0;
+assert.deepStrictEqual([0,1,2,3,4,5].map(i => ASSET_REGISTRY[i].ticker), ["QMC","KOPI","EDU","JAMU","ART","FOOD"]);
+passed++;
+const q = new NativeQMC6Engine(GOV);
+assert.throws(() => q.mintNativeUtility(GOV, PAY, 0, 100_00000000n), /ID_0_CANNOT_BE_MINTED_UNBACKED/);
+passed++;
+q.mintNativeUtility(GOV, MER, 2, 1000_00000000n);
+q.convergeToZeroPoint(MER, 2, 400_00000000n);
+assert.strictEqual(q.getBalance(MER, 0), 400_00000000n);
+assert.strictEqual(q.getLockedReserve(2), 400_00000000n);
+q.redeemFromZeroPoint(MER, 2, 150_00000000n);
+assert.strictEqual(q.getBalance(MER, 0), 250_00000000n);
+assert.strictEqual(q.getLockedReserve(2), 250_00000000n);
+assert.strictEqual(q.totalBackedQMCSupply, 250_00000000n);
+passed++;
+// Timelock: tanpa queue harus gagal, setelah queue + fast-forward harus jalan
+assert.throws(() => q.executeSetMatoContributor(GOV, DEV, 1n), /TIMELOCK_NOT_SATISFIED/);
+q.queueGovernanceAction(GOV, `SET_MATO:${DEV.toLowerCase()}:1`);
+q.queueGovernanceAction(GOV, `SET_MATO:${OPS.toLowerCase()}:2`);
+q.nowMs += 2 * 24 * 60 * 60 * 1000 + 1000; // fast-forward 2 hari lab
+q.executeSetMatoContributor(GOV, DEV, 1n);
+q.executeSetMatoContributor(GOV, OPS, 2n);
+assert.strictEqual(q.totalMatoPoints, 3n);
+q.mintNativeUtility(GOV, PAY, 1, 5000_00000000n);
+const tx = q.settleUtilityPayment(PAY, MER, 1, 1000_00000000n);
+assert.strictEqual(tx.totalFee, 36_000000n); // 1000 * 360 / 1.000.000 = 0,36 KOPI
+assert.strictEqual(q.pillar6CultureReserve.get(1), 12_000000n);
+assert.strictEqual(q.pillar9TreasuryReserve.get(1), 18_000000n);
+assert.strictEqual(q.claimMatoReward(DEV, 1), 2_000000n);
+assert.strictEqual(q.claimMatoReward(OPS, 1), 4_000000n);
+assert.strictEqual(q.undistributedVolunteerDust.get(1), 0n);
+passed++;
+console.log(`🎉 QMC6 MIGRASI: ${passed}/4 LULUS SEMPURNA`);
