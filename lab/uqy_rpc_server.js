@@ -4,13 +4,16 @@ const path = require("path");
 const { UQYNodeLab } = require("./uqy_node_lab");
 const { parseEthTx, keccak256 } = require("./eth_tx");
 const node = new UQYNodeLab();
-const statePath = path.join(__dirname, "../data/uqy_state.json");
+const PORT = Number(process.env.PORT || 8545);
+const PEER = process.env.PEER || "";
+const NAME = process.env.NAME || ("node-" + PORT);
+const statePath = process.env.STATE || path.join(__dirname, "../data/uqy_state.json");
 try {
   if (fs.existsSync(statePath)) {
     const d = JSON.parse(fs.readFileSync(statePath, "utf8"));
     node.accounts = new Map(d.accounts.map(([a,v]) => [a,{balance:BigInt(v.balance),nonce:BigInt(v.nonce),pqcPublicKeyHash:v.pqcPublicKeyHash||null}]));
     node.blocks = d.blocks.map(b => ({...b,number:BigInt(b.number),timestamp:BigInt(b.timestamp)}));
-    console.log("State dimuat, block", node.blocks.length - 1);
+    console.log(NAME, "state dimuat, block", node.blocks.length - 1);
   }
 } catch (e) { console.error("STATE_LOAD_FAILED", e.message); process.exit(1); }
 function saveState() {
@@ -78,6 +81,7 @@ const server = http.createServer((req,res) => {
             node.processTransaction(txObj);
             const ethHash = "0x" + keccak256(Buffer.from(raw.slice(2), "hex")).toString("hex");
             node.blocks[node.blocks.length-1].transactions[0].hash = ethHash;
+              if (PEER) fetch(PEER, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({jsonrpc:"2.0", id:1, method:"uqy_gossipTx", params:[txObj, ethHash]})}).then(r=>r.text()).then(t=>console.log("GOSSIP->", PEER, t)).catch(e=>console.log("GOSSIP_FAILED", e.message));
             saveState();
             res.writeHead(200, {"Content-Type":"application/json"});
             return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:ethHash}));
@@ -87,6 +91,26 @@ const server = http.createServer((req,res) => {
           }
         }
       }
+      if (rpc.method === "uqy_gossipTx") {
+
+        const [txObj, ethHash] = rpc.params;
+
+        if (findTx(ethHash)) { res.writeHead(200, {"Content-Type":"application/json"}); return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:"duplicate"})); }
+
+        node.processTransaction(txObj);
+
+        node.blocks[node.blocks.length-1].transactions[0].hash = ethHash;
+
+        saveState();
+
+        console.log(NAME, "SYNC block", node.blocks.length - 1, node.blocks[node.blocks.length-1].hash, node.blocks[node.blocks.length-1].stateRoot);
+
+        res.writeHead(200, {"Content-Type":"application/json"});
+
+        return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:"synced"}));
+
+      }
+
       const ex = extraMethod(rpc);
       const out = ex !== undefined ? {jsonrpc:"2.0", id: rpc.id, result: ex} : node.handleRpcRequest(rpc);
       if (rpc.method === "eth_sendRawTransaction" && out.result) saveState();
@@ -98,4 +122,4 @@ const server = http.createServer((req,res) => {
     }
   });
 });
-server.listen(8545, "127.0.0.1", () => console.log("UQY Lab RPC jalan di http://127.0.0.1:8545"));
+server.listen(PORT, "127.0.0.1", () => console.log(NAME, "UQY Lab RPC jalan di http://127.0.0.1:" + PORT, PEER ? "peer " + PEER : ""));
