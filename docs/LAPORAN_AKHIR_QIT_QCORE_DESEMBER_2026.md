@@ -79,3 +79,25 @@ ac324fd feat(rpc): integrate persistent QMC6 state engine into uqy_rpc_server al
 
 ---
 *Dokumen ini disusun otomatis dari artefak terverifikasi pada repositori `quantumindotech/q-core` sebagai arsip resmi penutupan tahun 2026.*
+
+## IV. BUKTI TRANSAKSI PENUTUP 2026 (ON-CHAIN EVIDENCE)
+
+Terverifikasi langsung dari receipt node Q-CORELAB, bukan hanya laporan MetaMask:
+
+```text
+Network      : Q-CORELAB (chainId 180810 / 0x2c24a)
+Date         : 25 December 2026, 21:06 WIB
+Asset        : UTY
+Amount       : 10,000 UTY (value 0x21e19e0c9bab2400000)
+From         : 0x512ae495d7182ce0712dff8d5888cfe0d6da2050
+To           : 0x53c5fa6d2553c7ff9b1597ca63b47cf7ac5fe41d
+Nonce        : 13
+Gas Used     : 21000 (0x5208)
+Status       : Confirmed (receipt status 0x1, node-verified)
+Block Number : 16 (0x10)
+Block Hash   : 0x3c36632abb4107ac13fda8f16df8d7c4fa005a3edd422f8dc5bcc7a5633f4dc9
+TX Hash      : 0xc87827033f13438b75f195ff82f79bf2f5c8882f6a94af35b7fc94ab095cd164
+```
+
+### Catatan Audit untuk 2027
+Audit persistensi lengkap dan otorisasi QMC6 pada checkpoint ac324fd tetap masuk daftar 2027. Transaksi UTY yang berhasil tidak membuktikan seluruh jalur QMC6 aman.
