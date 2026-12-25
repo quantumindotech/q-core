@@ -2,16 +2,12 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { UQYNodeLab } = require("./uqy_node_lab");
-const { NativeQMC6Engine, ASSET_REGISTRY } = require("./qmc6_native_module");
+const { ASSET_REGISTRY } = require("./qmc6_native_module");
 const GENESIS_GOV = "0x5E2839A02B9031180C3DE7C376Fe96118DB6d71E";
 const { parseEthTx, keccak256 } = require("./eth_tx");
 const node = new UQYNodeLab();
-const qmc6 = new NativeQMC6Engine(GENESIS_GOV);
-for (let id = 1; id <= 5; id++) {
-  qmc6.mintNativeUtility(GENESIS_GOV, GENESIS_GOV, id, 10_000_00000000n);
-}
+const qmc6 = node.qmc6;
 const PORT = Number(process.env.PORT || 8545);
-const PEER = process.env.PEER || "";
 const PEERS = (process.env.PEERS || process.env.PEER || "").split(",").map(x=>x.trim()).filter(Boolean);
 const NAME = process.env.NAME || ("node-" + PORT);
 const statePath = process.env.STATE || path.join(__dirname, "../data/uqy_state.json");
@@ -20,14 +16,8 @@ try {
     const d = JSON.parse(fs.readFileSync(statePath, "utf8"));
     node.accounts = new Map(d.accounts.map(([a,v]) => [a,{balance:BigInt(v.balance),nonce:BigInt(v.nonce),pqcPublicKeyHash:v.pqcPublicKeyHash||null}]));
     node.blocks = d.blocks.map(b => ({...b,number:BigInt(b.number),timestamp:BigInt(b.timestamp)}));
-    if (d.qmc6) {
-      qmc6.balances = new Map(d.qmc6.balances.map(([k, v]) => [k, BigInt(v)]));
-      qmc6.lockedUtilityReserve = new Map(d.qmc6.lockedUtilityReserve.map(([k, v]) => [Number(k), BigInt(v)]));
-      qmc6.totalBackedQMCSupply = BigInt(d.qmc6.totalBackedQMCSupply || "0");
-      qmc6.pillar6CultureReserve = new Map((d.qmc6.pillar6CultureReserve || []).map(([k, v]) => [Number(k), BigInt(v)]));
-      qmc6.pillar9TreasuryReserve = new Map((d.qmc6.pillar9TreasuryReserve || []).map(([k, v]) => [Number(k), BigInt(v)]));
-      qmc6.totalMatoPoints = BigInt(d.qmc6.totalMatoPoints || "0");
-    }
+    if (d.qmc6) qmc6.importState(d.qmc6);
+    node.qmc6Enabled = d.qmc6Enabled === true;
     console.log(NAME, "state dimuat, block", node.blocks.length - 1);
   }
 } catch (e) { console.error("STATE_LOAD_FAILED", e.message); process.exit(1); }
@@ -36,14 +26,8 @@ function saveState() {
   const d = {
     accounts: Array.from(node.accounts.entries()).map(([a,v]) => [a, {balance:v.balance.toString(), nonce:v.nonce.toString(), pqcPublicKeyHash:v.pqcPublicKeyHash}]),
     blocks: node.blocks.map(b => ({...b, number:b.number.toString(), timestamp:b.timestamp.toString()})),
-    qmc6: {
-      balances: Array.from(qmc6.balances.entries()).map(([k, v]) => [k, v.toString()]),
-      lockedUtilityReserve: Array.from(qmc6.lockedUtilityReserve.entries()).map(([k, v]) => [k, v.toString()]),
-      totalBackedQMCSupply: qmc6.totalBackedQMCSupply.toString(),
-      pillar6CultureReserve: Array.from(qmc6.pillar6CultureReserve.entries()).map(([k, v]) => [k, v.toString()]),
-      pillar9TreasuryReserve: Array.from(qmc6.pillar9TreasuryReserve.entries()).map(([k, v]) => [k, v.toString()]),
-      totalMatoPoints: qmc6.totalMatoPoints.toString(),
-    }
+    qmc6Enabled: node.qmc6Enabled,
+    qmc6: qmc6.exportState()
   };
   fs.writeFileSync(statePath + ".tmp", JSON.stringify(d,null,2));
   fs.renameSync(statePath + ".tmp", statePath);

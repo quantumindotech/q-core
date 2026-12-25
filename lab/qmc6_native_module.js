@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 // QMC6 JS - Model A + PPM 360 + O(1) MATO + Timelock - 100% Parity QMC6Core.sol
 const ASSET_REGISTRY = {
   0: { ticker: "QMC", name: "Quantum Master Cooperation (Icon Z)" },
@@ -31,7 +32,7 @@ class NativeQMC6Engine {
     this.undistributedVolunteerDust = new Map();
     this.userRewardDebt = new Map();
     this.queuedActions = new Map();
-    this.nowMs = Date.now();
+    this.nowMs = 0;
   }
   _key(addr, id) { return `${addr.toLowerCase()}:${Number(id)}`; }
   getBalance(addr, id) { return this.balances.get(this._key(addr, id)) || 0n; }
@@ -137,6 +138,56 @@ class NativeQMC6Engine {
     this.userRewardDebt.set(this._key(norm, id), accumulated);
     this._setBalance(norm, id, this.getBalance(norm, id) + pending);
     return pending;
+  }
+
+  executeSignedAction(sender, act, tsSec) {
+    const caller = sender.toLowerCase();
+    if (!act || !act.type) throw new Error("INVALID_QMC6_ACTION");
+    if (act.type === "MINT_UTILITY") return this.mintNativeUtility(caller, act.to, act.utilityId, act.amount);
+    if (act.type === "SETTLE_UTILITY") return this.settleUtilityPayment(caller, act.merchant, act.utilityId, act.amount);
+    if (act.type === "CONVERT_TO_QMC") return this.convergeToZeroPoint(caller, act.utilityId, act.amount);
+    if (act.type === "REDEEM_FROM_QMC") return this.redeemFromZeroPoint(caller, act.targetUtilityId, act.amount);
+    if (act.type === "QUEUE_GOV") { this.nowMs = Number(tsSec) * 1000; return this.queueGovernanceAction(caller, act.actionId); }
+    if (act.type === "EXEC_SET_MATO") { this.nowMs = Number(tsSec) * 1000; return this.executeSetMatoContributor(caller, act.worker, act.newPoints); }
+    if (act.type === "CLAIM_MATO") return this.claimMatoReward(caller, act.utilityId);
+    throw new Error("UNKNOWN_QMC6_ACTION");
+  }
+  exportState() {
+    const se = m => Array.from(m.entries()).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))).map(([k,v])=>[k, v.toString()]);
+    return {
+      qstateGovernance: this.qstateGovernance,
+      balances: se(this.balances),
+      lockedUtilityReserve: se(this.lockedUtilityReserve),
+      totalBackedQMCSupply: this.totalBackedQMCSupply.toString(),
+      pillar6CultureReserve: se(this.pillar6CultureReserve),
+      pillar9TreasuryReserve: se(this.pillar9TreasuryReserve),
+      totalMatoPoints: this.totalMatoPoints.toString(),
+      contributorPoints: se(this.contributorPoints),
+      accVolunteerRewardPerPoint: se(this.accVolunteerRewardPerPoint),
+      undistributedVolunteerDust: se(this.undistributedVolunteerDust),
+      userRewardDebt: se(this.userRewardDebt),
+      queuedActions: se(this.queuedActions),
+    };
+  }
+  importState(d) {
+    if (!d) return;
+    const im = (a, numKey) => new Map((a||[]).map(([k,v])=>[numKey?Number(k):k, BigInt(v)]));
+    if (d.qstateGovernance) this.qstateGovernance = d.qstateGovernance.toLowerCase();
+    this.balances = im(d.balances, false);
+    this.lockedUtilityReserve = im(d.lockedUtilityReserve, true);
+    this.totalBackedQMCSupply = BigInt(d.totalBackedQMCSupply || "0");
+    this.pillar6CultureReserve = im(d.pillar6CultureReserve, true);
+    this.pillar9TreasuryReserve = im(d.pillar9TreasuryReserve, true);
+    this.totalMatoPoints = BigInt(d.totalMatoPoints || "0");
+    this.contributorPoints = im(d.contributorPoints, false);
+    this.accVolunteerRewardPerPoint = im(d.accVolunteerRewardPerPoint, true);
+    this.undistributedVolunteerDust = im(d.undistributedVolunteerDust, true);
+    this.userRewardDebt = im(d.userRewardDebt, false);
+    this.queuedActions = im(d.queuedActions, false);
+    if (d.nowMs !== undefined) this.nowMs = Number(d.nowMs);
+  }
+  computeQmc6Root() {
+    return "0x" + crypto.createHash("sha256").update(JSON.stringify(this.exportState())).digest("hex");
   }
 }
 module.exports = { NativeQMC6Engine, ASSET_REGISTRY, QMC6_CONSTANTS };
