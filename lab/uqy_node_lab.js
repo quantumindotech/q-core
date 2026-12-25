@@ -8,7 +8,7 @@ const genesis = JSON.parse(fs.readFileSync(genesisPath, "utf8"));
 const CHAIN_ID = genesis.config.chainId;
 const CHAIN_ID_HEX = "0x" + CHAIN_ID.toString(16);
 const DECIMALS = genesis.config.qstateConsensus.decimals;
-const ALLOWED_METHODS = new Set(["eth_chainId","eth_blockNumber","eth_getBalance","eth_call","eth_sendRawTransaction","eth_getTransactionCount","net_version","web3_clientVersion","uqy_getPqcKeyHash","uqy_getStateRoot"]);
+const ALLOWED_METHODS = new Set(["eth_chainId","eth_blockNumber","eth_getBalance","eth_call","eth_sendRawTransaction","eth_getTransactionCount","net_version","web3_clientVersion","uqy_getPqcKeyHash","uqy_getStateRoot","uqy_bindPqcKey"]);
 
 class UQYNodeLab {
   constructor() {
@@ -87,6 +87,14 @@ class UQYNodeLab {
         case "eth_getBalance": result = "0x" + (this.getAccount(params[0]).balance * 10000000000n).toString(16); break;
         case "eth_getTransactionCount": result = "0x" + this.getAccount(params[0]).nonce.toString(16); break;
         case "uqy_getPqcKeyHash": result = this.getAccount(params[0]).pqcPublicKeyHash; break;
+        case "uqy_bindPqcKey": {
+          const [addr, pqcHash] = params;
+          if (!this.isValidAddress(addr)) throw new Error("INVALID_ADDRESS");
+          if (!/^0x[0-9a-fA-F]{64}$/.test(String(pqcHash || ""))) throw new Error("INVALID_PQC_HASH");
+          this.registerAccountPQC(addr, pqcHash);
+          result = { address: addr.toLowerCase(), pqcPublicKeyHash: pqcHash, status: "PQC_BOUND" };
+          break;
+        }
         case "uqy_getStateRoot": result = this.blocks[this.blocks.length - 1].stateRoot; break;
         case "eth_call": result = "0x"; break;
         case "eth_sendRawTransaction": {

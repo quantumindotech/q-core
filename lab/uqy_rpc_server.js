@@ -78,6 +78,8 @@ const server = http.createServer((req,res) => {
             const t = parseEthTx(raw); console.log('ETH_TX', raw, JSON.stringify(t,(k,v)=>typeof v==='bigint'?v.toString():v));
             const SCALE = 10000000000n;
             const fee = t.gasPrice * 21000n / SCALE;
+            const senderAcc = node.getAccount(t.from);
+            if (senderAcc && senderAcc.pqcPublicKeyHash) throw new Error("PQC_BOUND_ACCOUNT_REQUIRES_WOTS");
             const txObj = {chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce.toString(), value:(t.value / SCALE).toString(), fee:fee.toString()};
             node.processTransaction(txObj);
             const ethHash = "0x" + keccak256(Buffer.from(raw.slice(2), "hex")).toString("hex");
@@ -93,8 +95,24 @@ const server = http.createServer((req,res) => {
         }
       }
       if (rpc.method === "uqy_getBlocks") {
-        const [from, to] = rpc.params;
-        const out = node.blocks.slice(from, to + 1).map(b => ({number:Number(b.number), hash:b.hash, stateRoot:b.stateRoot, transactions:b.transactions}));
+        const MAX_BLOCK_BATCH = 50;
+        const params = rpc.params || [];
+        const from = Number(params[0]);
+        const to = Number(params[1]);
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from) {
+          throw new Error("INVALID_BLOCK_RANGE: Expected integer 0 <= from <= to");
+        }
+        if ((to - from + 1) > MAX_BLOCK_BATCH) {
+          throw new Error(`BLOCK_RANGE_EXCEEDED: Max ${MAX_BLOCK_BATCH} blocks per request`);
+        }
+        const out = node.blocks.slice(from, to + 1).map(b => ({
+          number: Number(b.number),
+          parentHash: b.parentHash,
+          hash: b.hash,
+          stateRoot: b.stateRoot,
+          timestamp: b.timestamp.toString(),
+          transactions: b.transactions,
+        }));
         res.writeHead(200, {"Content-Type":"application/json"});
         return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:out}));
       }
@@ -106,6 +124,8 @@ const server = http.createServer((req,res) => {
         const computed = "0x" + keccak256(Buffer.from(raw.slice(2), "hex")).toString("hex");
         if (computed !== ethHash) throw new Error("GOSSIP_REJECTED: hash mismatch");
         const SCALE = 10000000000n;
+        const senderAcc = node.getAccount(t.from);
+        if (senderAcc && senderAcc.pqcPublicKeyHash) throw new Error("GOSSIP_REJECTED: PQC_BOUND_ACCOUNT_REQUIRES_WOTS");
         const txObj = {chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce.toString(), value:(t.value / SCALE).toString(), fee:(t.gasPrice * 21000n / SCALE).toString()};
 
         if (findTx(ethHash)) { res.writeHead(200, {"Content-Type":"application/json"}); return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:"duplicate"})); }
@@ -140,33 +160,80 @@ async function rpcCall(url, method, params) {
   return (await r.json()).result;
 }
 async function catchUp() {
+  const MAX_BATCH = 50;
   for (const P of PEERS) {
+    const backupAccounts = node._snapshotAccounts();
+    const backupBlocksLen = node.blocks.length;
     try {
       const peerTop = parseInt(await rpcCall(P, "eth_blockNumber", []), 16);
       const mine = node.blocks.length - 1;
       if (peerTop <= mine) continue;
-      const blocks = await rpcCall(P, "uqy_getBlocks", [mine + 1, peerTop]);
-      for (const b of blocks) for (const t of b.transactions) {
-        if (findTx(t.hash)) continue;
-        if (t.raw) {
-          const pt = parseEthTx(t.raw);
-          const computed = "0x" + keccak256(Buffer.from(t.raw.slice(2), "hex")).toString("hex");
-          if (computed !== t.hash) throw new Error("CATCHUP_REJECTED: hash mismatch");
-          const SCALE = 10000000000n;
-          node.processTransaction({chainId:pt.chainId, from:pt.from, to:pt.to, nonce:pt.nonce.toString(), value:(pt.value / SCALE).toString(), fee:(pt.gasPrice * 21000n / SCALE).toString()});
-          node.blocks[node.blocks.length-1].transactions[0].raw = t.raw;
-        } else if (t.pqcSignature) {
-          node.processTransaction({chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce, value:t.value, fee:t.fee, pqcSignature:t.pqcSignature, nextPQCPublicKeyHash:t.nextPQCPublicKeyHash});
-        } else {
-          throw new Error("CATCHUP_REJECTED: unsigned legacy tx " + t.hash);
+
+      let cursor = mine + 1;
+      let lastPeerBlock = null;
+      while (cursor <= peerTop) {
+        const endBatch = Math.min(cursor + MAX_BATCH - 1, peerTop);
+        const blocks = await rpcCall(P, "uqy_getBlocks", [cursor, endBatch]);
+        if (!Array.isArray(blocks) || blocks.length === 0) {
+          throw new Error("CATCHUP_REJECTED: Empty block batch from peer");
         }
-        node.blocks[node.blocks.length-1].transactions[0].hash = t.hash;
+        for (const b of blocks) {
+          lastPeerBlock = b;
+          for (const t of b.transactions) {
+            if (findTx(t.hash)) continue;
+            if (t.raw) {
+              const pt = parseEthTx(t.raw);
+              const senderAcc = node.getAccount(pt.from);
+              if (senderAcc && senderAcc.pqcPublicKeyHash) {
+                throw new Error("CATCHUP_REJECTED: PQC_BOUND_ACCOUNT_REQUIRES_WOTS");
+              }
+              const computed = "0x" + keccak256(Buffer.from(t.raw.slice(2), "hex")).toString("hex");
+              if (computed !== t.hash) throw new Error("CATCHUP_REJECTED: hash mismatch");
+              const SCALE = 10000000000n;
+              node.processTransaction({
+                chainId: pt.chainId,
+                from: pt.from,
+                to: pt.to,
+                nonce: pt.nonce.toString(),
+                value: (pt.value / SCALE).toString(),
+                fee: (pt.gasPrice * 21000n / SCALE).toString(),
+              });
+              node.blocks[node.blocks.length - 1].transactions[0].raw = t.raw;
+            } else if (t.pqcSignature) {
+              node.processTransaction({
+                chainId: t.chainId,
+                from: t.from,
+                to: t.to,
+                nonce: t.nonce,
+                value: t.value,
+                fee: t.fee,
+                pqcSignature: t.pqcSignature,
+                nextPQCPublicKeyHash: t.nextPQCPublicKeyHash,
+              });
+            } else {
+              throw new Error("CATCHUP_REJECTED: unsigned legacy tx " + t.hash);
+            }
+            node.blocks[node.blocks.length - 1].transactions[0].hash = t.hash;
+          }
+          // Verify per-block stateRoot & hash parity against peer
+          const localTip = node.blocks[node.blocks.length - 1];
+          if (localTip.stateRoot !== b.stateRoot || localTip.hash !== b.hash) {
+            throw new Error(`CATCHUP_STATE_MISMATCH at block ${b.number}: local ${localTip.stateRoot} != peer ${b.stateRoot}`);
+          }
+        }
+        cursor = endBatch + 1;
       }
+
       saveState();
-      const last = node.blocks[node.blocks.length-1];
-      console.log(NAME, "CATCHUP block", node.blocks.length - 1, last.hash, last.hash === blocks[blocks.length-1].hash ? "MATCH" : "MISMATCH");
+      const last = node.blocks[node.blocks.length - 1];
+      console.log(NAME, "CATCHUP block", node.blocks.length - 1, last.hash, "MATCH");
       return;
-    } catch (e) { console.log("CATCHUP_FAILED", P, e.message); }
+    } catch (e) {
+      // Atomic Rollback: restore exact pre-catchUp accounts & block chain
+      node.accounts = backupAccounts;
+      node.blocks.length = backupBlocksLen;
+      console.log("CATCHUP_ROLLBACK", P, e.message);
+    }
   }
 }
 server.listen(PORT, "127.0.0.1", () => { console.log(NAME, "UQY Lab RPC jalan di http://127.0.0.1:" + PORT, PEERS.length ? "peers " + PEERS.join(",") : ""); catchUp(); });
