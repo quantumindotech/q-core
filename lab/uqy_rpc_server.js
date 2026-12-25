@@ -6,6 +6,7 @@ const { parseEthTx, keccak256 } = require("./eth_tx");
 const node = new UQYNodeLab();
 const PORT = Number(process.env.PORT || 8545);
 const PEER = process.env.PEER || "";
+const PEERS = (process.env.PEERS || process.env.PEER || "").split(",").map(x=>x.trim()).filter(Boolean);
 const NAME = process.env.NAME || ("node-" + PORT);
 const statePath = process.env.STATE || path.join(__dirname, "../data/uqy_state.json");
 try {
@@ -81,7 +82,7 @@ const server = http.createServer((req,res) => {
             node.processTransaction(txObj);
             const ethHash = "0x" + keccak256(Buffer.from(raw.slice(2), "hex")).toString("hex");
             node.blocks[node.blocks.length-1].transactions[0].hash = ethHash;
-              if (PEER) fetch(PEER, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({jsonrpc:"2.0", id:1, method:"uqy_gossipTx", params:[txObj, ethHash]})}).then(r=>r.text()).then(t=>console.log("GOSSIP->", PEER, t)).catch(e=>console.log("GOSSIP_FAILED", e.message));
+              for (const P of PEERS) fetch(P, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({jsonrpc:"2.0", id:1, method:"uqy_gossipTx", params:[txObj, ethHash]})}).then(r=>r.text()).then(t=>console.log("GOSSIP->", P, t)).catch(e=>console.log("GOSSIP_FAILED", e.message));
             saveState();
             res.writeHead(200, {"Content-Type":"application/json"});
             return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:ethHash}));
