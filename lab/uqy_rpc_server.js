@@ -92,6 +92,12 @@ const server = http.createServer((req,res) => {
           }
         }
       }
+      if (rpc.method === "uqy_getBlocks") {
+        const [from, to] = rpc.params;
+        const out = node.blocks.slice(from, to + 1).map(b => ({number:Number(b.number), hash:b.hash, stateRoot:b.stateRoot, transactions:b.transactions}));
+        res.writeHead(200, {"Content-Type":"application/json"});
+        return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:out}));
+      }
       if (rpc.method === "uqy_gossipTx") {
 
         const [txObj, ethHash] = rpc.params;
@@ -123,4 +129,27 @@ const server = http.createServer((req,res) => {
     }
   });
 });
-server.listen(PORT, "127.0.0.1", () => console.log(NAME, "UQY Lab RPC jalan di http://127.0.0.1:" + PORT, PEER ? "peer " + PEER : ""));
+async function rpcCall(url, method, params) {
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({jsonrpc:"2.0", id:1, method, params})});
+  return (await r.json()).result;
+}
+async function catchUp() {
+  for (const P of PEERS) {
+    try {
+      const peerTop = parseInt(await rpcCall(P, "eth_blockNumber", []), 16);
+      const mine = node.blocks.length - 1;
+      if (peerTop <= mine) continue;
+      const blocks = await rpcCall(P, "uqy_getBlocks", [mine + 1, peerTop]);
+      for (const b of blocks) for (const t of b.transactions) {
+        if (findTx(t.hash)) continue;
+        node.processTransaction({chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce, value:t.value, fee:t.fee});
+        node.blocks[node.blocks.length-1].transactions[0].hash = t.hash;
+      }
+      saveState();
+      const last = node.blocks[node.blocks.length-1];
+      console.log(NAME, "CATCHUP block", node.blocks.length - 1, last.hash, last.hash === blocks[blocks.length-1].hash ? "MATCH" : "MISMATCH");
+      return;
+    } catch (e) { console.log("CATCHUP_FAILED", P, e.message); }
+  }
+}
+server.listen(PORT, "127.0.0.1", () => { console.log(NAME, "UQY Lab RPC jalan di http://127.0.0.1:" + PORT, PEERS.length ? "peers " + PEERS.join(",") : ""); catchUp(); });
