@@ -30,6 +30,13 @@ function findTx(hash) {
 function extraMethod(rpc) {
   const params = rpc.params || [];
   switch (rpc.method) {
+    case "eth_getCode": return "0x";
+    case "eth_feeHistory": return {oldestBlock: "0x0", baseFeePerGas: ["0x0","0x0"], gasUsedRatio: [0]};
+    case "eth_getBlockByHash": {
+      const b = node.blocks.find(x => x.hash === params[0]);
+      if (!b) return null;
+      return {number: hex(b.number), hash: b.hash, parentHash: b.parentHash, stateRoot: b.stateRoot, timestamp: hex(b.timestamp), transactions: b.transactions.map(t => t.hash), miner: "0x0000000000000000000000000000000000000000", gasUsed: "0x5208", gasLimit: "0x1c9c380", difficulty: "0x0", extraData: "0x"};
+    }
     case "eth_gasPrice": return "0x0";
     case "eth_estimateGas": return "0x5208";
     case "eth_getBlockByNumber": {
