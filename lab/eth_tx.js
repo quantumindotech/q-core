@@ -58,10 +58,10 @@ function parseEthTx(raw){
 const buf=Buffer.from(raw.slice(2),"hex");
 if(buf[0]===0x02){const[f]=rlpDecode(buf,1);
 const hash=keccak256(Buffer.concat([Buffer.from([2]),rlpEncode(f.slice(0,9))]));
-return{type:2,chainId:Number(toBig(f[0])),nonce:toBig(f[1]),gasPrice:toBig(f[3]),gas:toBig(f[4]),to:"0x"+f[5].toString("hex"),value:toBig(f[6]),from:recoverAddress(hash,toBig(f[10]),toBig(f[11]),Number(toBig(f[9])))};}
+return{type:2,chainId:Number(toBig(f[0])),nonce:toBig(f[1]),gasPrice:toBig(f[3]),gas:toBig(f[4]),to:"0x"+f[5].toString("hex"),value:toBig(f[6]),data:"0x"+f[7].toString("hex"),from:recoverAddress(hash,toBig(f[10]),toBig(f[11]),Number(toBig(f[9])))};}
 const[f]=rlpDecode(buf,0);const v=toBig(f[6]);
 const chainId=Number((v-35n)/2n),yp=Number(v-(BigInt(chainId)*2n+35n));
 let ch=chainId.toString(16);if(ch.length%2)ch="0"+ch;
 const hash=keccak256(rlpEncode([f[0],f[1],f[2],f[3],f[4],f[5],Buffer.from(ch,"hex"),Buffer.alloc(0),Buffer.alloc(0)]));
-return{type:0,chainId,nonce:toBig(f[0]),gasPrice:toBig(f[1]),gas:toBig(f[2]),to:"0x"+f[3].toString("hex"),value:toBig(f[4]),from:recoverAddress(hash,toBig(f[7]),toBig(f[8]),yp)};}
+return{type:0,chainId,nonce:toBig(f[0]),gasPrice:toBig(f[1]),gas:toBig(f[2]),to:"0x"+f[3].toString("hex"),value:toBig(f[4]),data:"0x"+f[5].toString("hex"),from:recoverAddress(hash,toBig(f[7]),toBig(f[8]),yp)};}
 module.exports={keccak256,rlpDecode,rlpEncode,parseEthTx};
