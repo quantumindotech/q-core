@@ -2,6 +2,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { UQYNodeLab } = require("./uqy_node_lab");
+const { parseEthTx, keccak256 } = require("./eth_tx");
 const node = new UQYNodeLab();
 const statePath = path.join(__dirname, "../data/uqy_state.json");
 try {
@@ -38,6 +39,7 @@ function extraMethod(rpc) {
       return {number: hex(b.number), hash: b.hash, parentHash: b.parentHash, stateRoot: b.stateRoot, timestamp: hex(b.timestamp), transactions: b.transactions.map(t => t.hash), miner: "0x0000000000000000000000000000000000000000", gasUsed: "0x5208", gasLimit: "0x1c9c380", difficulty: "0x0", extraData: "0x"};
     }
     case "eth_gasPrice": return "0x0";
+    case "eth_getBalance": return hex(node.getAccount(params[0]).balance * 10000000000n);
     case "eth_estimateGas": return "0x5208";
     case "eth_getBlockByNumber": {
       const n = params[0] === "latest" ? node.blocks.length - 1 : Number(BigInt(params[0]));
@@ -48,7 +50,7 @@ function extraMethod(rpc) {
     case "eth_getTransactionByHash": {
       const f = findTx(params[0]);
       if (!f) return null;
-      return {hash: f.tx.hash, blockHash: f.block.hash, blockNumber: hex(f.block.number), transactionIndex: hex(f.index), from: f.tx.from, to: f.tx.to, value: hex(f.tx.value), nonce: hex(f.tx.nonce), gas: "0x5208", gasPrice: "0x0", input: "0x", chainId: hex(f.tx.chainId)};
+      return {hash: f.tx.hash, blockHash: f.block.hash, blockNumber: hex(f.block.number), transactionIndex: hex(f.index), from: f.tx.from, to: f.tx.to, value: hex(BigInt(f.tx.value) * 10000000000n), nonce: hex(f.tx.nonce), gas: "0x5208", gasPrice: "0x0", input: "0x", chainId: hex(f.tx.chainId)};
     }
     case "eth_getTransactionReceipt": {
       const f = findTx(params[0]);
@@ -63,7 +65,28 @@ const server = http.createServer((req,res) => {
   req.on("data", c => body += c);
   req.on("end", () => {
     try {
-      const rpc = JSON.parse(body || "{}");
+      const rpc = JSON.parse(body || "{}"); console.log("RPC_IN", Array.isArray(rpc)?rpc.map(r=>r.method):rpc.method);
+      if (rpc.method === "eth_sendRawTransaction") {
+        const raw = rpc.params[0];
+        const txt = Buffer.from(raw.slice(2), "hex").toString("utf8");
+        if (!txt.startsWith("{")) {
+          try {
+            const t = parseEthTx(raw); console.log('ETH_TX', raw, JSON.stringify(t,(k,v)=>typeof v==='bigint'?v.toString():v));
+            const SCALE = 10000000000n;
+            const fee = t.gasPrice * 21000n / SCALE;
+            const txObj = {chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce.toString(), value:(t.value / SCALE).toString(), fee:fee.toString()};
+            node.processTransaction(txObj);
+            const ethHash = "0x" + keccak256(Buffer.from(raw.slice(2), "hex")).toString("hex");
+            node.blocks[node.blocks.length-1].transactions[0].hash = ethHash;
+            saveState();
+            res.writeHead(200, {"Content-Type":"application/json"});
+            return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:ethHash}));
+          } catch (e) {
+            res.writeHead(200, {"Content-Type":"application/json"});
+            return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, error:{code:-32000, message:String(e.message)}}));
+          }
+        }
+      }
       const ex = extraMethod(rpc);
       const out = ex !== undefined ? {jsonrpc:"2.0", id: rpc.id, result: ex} : node.handleRpcRequest(rpc);
       if (rpc.method === "eth_sendRawTransaction" && out.result) saveState();

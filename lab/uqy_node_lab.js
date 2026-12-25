@@ -62,6 +62,8 @@ class UQYNodeLab {
       sender.balance -= (value + fee); sender.nonce += 1n;
       if (sender.pqcPublicKeyHash) sender.pqcPublicKeyHash = tx.nextPQCPublicKeyHash;
       recipient.balance += value;
+      const coinbase = this.getAccount(tx.coinbase || "0x5e2839a02b9031180c3de7c376fe96118db6d71e");
+      coinbase.balance += fee;
       const prev = this.blocks[this.blocks.length - 1];
       const txHash = this.computeDeterministicTxHash(tx);
       const newStateRoot = this.computeStateRoot();
@@ -82,7 +84,7 @@ class UQYNodeLab {
         case "net_version": result = CHAIN_ID.toString(); break;
         case "web3_clientVersion": result = "Q-CORE/UQY-Node-Lab/v0.3.0-deterministic"; break;
         case "eth_blockNumber": result = "0x" + BigInt(this.blocks.length - 1).toString(16); break;
-        case "eth_getBalance": result = "0x" + this.getAccount(params[0]).balance.toString(16); break;
+        case "eth_getBalance": result = "0x" + (this.getAccount(params[0]).balance * 10000000000n).toString(16); break;
         case "eth_getTransactionCount": result = "0x" + this.getAccount(params[0]).nonce.toString(16); break;
         case "uqy_getPqcKeyHash": result = this.getAccount(params[0]).pqcPublicKeyHash; break;
         case "uqy_getStateRoot": result = this.blocks[this.blocks.length - 1].stateRoot; break;
