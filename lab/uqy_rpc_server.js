@@ -2,8 +2,14 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { UQYNodeLab } = require("./uqy_node_lab");
+const { NativeQMC6Engine, ASSET_REGISTRY } = require("./qmc6_native_module");
+const GENESIS_GOV = "0x5E2839A02B9031180C3DE7C376Fe96118DB6d71E";
 const { parseEthTx, keccak256 } = require("./eth_tx");
 const node = new UQYNodeLab();
+const qmc6 = new NativeQMC6Engine(GENESIS_GOV);
+for (let id = 1; id <= 5; id++) {
+  qmc6.mintNativeUtility(GENESIS_GOV, GENESIS_GOV, id, 10_000_00000000n);
+}
 const PORT = Number(process.env.PORT || 8545);
 const PEER = process.env.PEER || "";
 const PEERS = (process.env.PEERS || process.env.PEER || "").split(",").map(x=>x.trim()).filter(Boolean);
@@ -14,12 +20,31 @@ try {
     const d = JSON.parse(fs.readFileSync(statePath, "utf8"));
     node.accounts = new Map(d.accounts.map(([a,v]) => [a,{balance:BigInt(v.balance),nonce:BigInt(v.nonce),pqcPublicKeyHash:v.pqcPublicKeyHash||null}]));
     node.blocks = d.blocks.map(b => ({...b,number:BigInt(b.number),timestamp:BigInt(b.timestamp)}));
+    if (d.qmc6) {
+      qmc6.balances = new Map(d.qmc6.balances.map(([k, v]) => [k, BigInt(v)]));
+      qmc6.lockedUtilityReserve = new Map(d.qmc6.lockedUtilityReserve.map(([k, v]) => [Number(k), BigInt(v)]));
+      qmc6.totalBackedQMCSupply = BigInt(d.qmc6.totalBackedQMCSupply || "0");
+      qmc6.pillar6CultureReserve = new Map((d.qmc6.pillar6CultureReserve || []).map(([k, v]) => [Number(k), BigInt(v)]));
+      qmc6.pillar9TreasuryReserve = new Map((d.qmc6.pillar9TreasuryReserve || []).map(([k, v]) => [Number(k), BigInt(v)]));
+      qmc6.totalMatoPoints = BigInt(d.qmc6.totalMatoPoints || "0");
+    }
     console.log(NAME, "state dimuat, block", node.blocks.length - 1);
   }
 } catch (e) { console.error("STATE_LOAD_FAILED", e.message); process.exit(1); }
 function saveState() {
   fs.mkdirSync(path.dirname(statePath), {recursive:true});
-  const d = {accounts:Array.from(node.accounts.entries()).map(([a,v])=>[a,{balance:v.balance.toString(),nonce:v.nonce.toString(),pqcPublicKeyHash:v.pqcPublicKeyHash}]),blocks:node.blocks.map(b=>({...b,number:b.number.toString(),timestamp:b.timestamp.toString()}))};
+  const d = {
+    accounts: Array.from(node.accounts.entries()).map(([a,v]) => [a, {balance:v.balance.toString(), nonce:v.nonce.toString(), pqcPublicKeyHash:v.pqcPublicKeyHash}]),
+    blocks: node.blocks.map(b => ({...b, number:b.number.toString(), timestamp:b.timestamp.toString()})),
+    qmc6: {
+      balances: Array.from(qmc6.balances.entries()).map(([k, v]) => [k, v.toString()]),
+      lockedUtilityReserve: Array.from(qmc6.lockedUtilityReserve.entries()).map(([k, v]) => [k, v.toString()]),
+      totalBackedQMCSupply: qmc6.totalBackedQMCSupply.toString(),
+      pillar6CultureReserve: Array.from(qmc6.pillar6CultureReserve.entries()).map(([k, v]) => [k, v.toString()]),
+      pillar9TreasuryReserve: Array.from(qmc6.pillar9TreasuryReserve.entries()).map(([k, v]) => [k, v.toString()]),
+      totalMatoPoints: qmc6.totalMatoPoints.toString(),
+    }
+  };
   fs.writeFileSync(statePath + ".tmp", JSON.stringify(d,null,2));
   fs.renameSync(statePath + ".tmp", statePath);
 }
@@ -142,6 +167,39 @@ const server = http.createServer((req,res) => {
 
         return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:"synced"}));
 
+      }
+
+      if (rpc.method && rpc.method.startsWith("qmc6_")) {
+        const p = rpc.params || [];
+        let resData;
+        if (rpc.method === "qmc6_getBalances") {
+          const addr = p[0] || GENESIS_GOV;
+          resData = {};
+          for (let i = 0; i <= 5; i++) resData[ASSET_REGISTRY[i].ticker] = qmc6.getBalance(addr, i).toString();
+        } else if (rpc.method === "qmc6_convertToQMC") {
+          const { account, utilityId, amount } = p[0];
+          qmc6.convergeToZeroPoint(account, utilityId, BigInt(amount));
+          saveState();
+          resData = { status: "CONVERTED_1_TO_1", qmcBalance: qmc6.getBalance(account, 0).toString(), lockedReserve: qmc6.getLockedReserve(utilityId).toString() };
+        } else if (rpc.method === "qmc6_redeemFromQMC") {
+          const { account, targetUtilityId, amount } = p[0];
+          qmc6.redeemFromZeroPoint(account, targetUtilityId, BigInt(amount));
+          saveState();
+          resData = { status: "REDEEMED_1_TO_1", remainingQMC: qmc6.getBalance(account, 0).toString(), utilityBalance: qmc6.getBalance(account, targetUtilityId).toString() };
+        } else if (rpc.method === "qmc6_settleUtility") {
+          const { payer, merchant, utilityId, grossAmount } = p[0];
+          const tx = qmc6.settleUtilityPayment(payer, merchant, utilityId, BigInt(grossAmount));
+          saveState();
+          resData = { utilityId: tx.utilityId, merchantNet: tx.merchantNet.toString(), totalFee: tx.totalFee.toString() };
+        } else if (rpc.method === "qmc6_verifySolvency") {
+          const reserves = {};
+          for (let i = 1; i <= 5; i++) reserves[ASSET_REGISTRY[i].ticker] = qmc6.getLockedReserve(i).toString();
+          resData = { totalBackedQMCSupply: qmc6.totalBackedQMCSupply.toString(), lockedReserves: reserves };
+        } else {
+          throw new Error("UNKNOWN_QMC6_METHOD");
+        }
+        res.writeHead(200, {"Content-Type":"application/json"});
+        return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:resData}));
       }
 
       const ex = extraMethod(rpc);
