@@ -18,13 +18,47 @@ function saveState() {
   fs.writeFileSync(statePath + ".tmp", JSON.stringify(d,null,2));
   fs.renameSync(statePath + ".tmp", statePath);
 }
+
+function hex(n) { return "0x" + BigInt(n).toString(16); }
+function findTx(hash) {
+  for (const b of node.blocks) {
+    const i = b.transactions.findIndex(t => t.hash === hash);
+    if (i >= 0) return {tx: b.transactions[i], block: b, index: i};
+  }
+  return null;
+}
+function extraMethod(rpc) {
+  const params = rpc.params || [];
+  switch (rpc.method) {
+    case "eth_gasPrice": return "0x0";
+    case "eth_estimateGas": return "0x5208";
+    case "eth_getBlockByNumber": {
+      const n = params[0] === "latest" ? node.blocks.length - 1 : Number(BigInt(params[0]));
+      const b = node.blocks[n];
+      if (!b) return null;
+      return {number: hex(b.number), hash: b.hash, parentHash: b.parentHash, stateRoot: b.stateRoot, timestamp: hex(b.timestamp), transactions: params[1] ? b.transactions.map(t => t.hash) : b.transactions.map(t => t.hash), miner: "0x0000000000000000000000000000000000000000", gasUsed: "0x5208", gasLimit: "0x1c9c380", difficulty: "0x0", extraData: "0x"};
+    }
+    case "eth_getTransactionByHash": {
+      const f = findTx(params[0]);
+      if (!f) return null;
+      return {hash: f.tx.hash, blockHash: f.block.hash, blockNumber: hex(f.block.number), transactionIndex: hex(f.index), from: f.tx.from, to: f.tx.to, value: hex(f.tx.value), nonce: hex(f.tx.nonce), gas: "0x5208", gasPrice: "0x0", input: "0x", chainId: hex(f.tx.chainId)};
+    }
+    case "eth_getTransactionReceipt": {
+      const f = findTx(params[0]);
+      if (!f) return null;
+      return {transactionHash: f.tx.hash, transactionIndex: hex(f.index), blockHash: f.block.hash, blockNumber: hex(f.block.number), from: f.tx.from, to: f.tx.to, cumulativeGasUsed: "0x5208", gasUsed: "0x5208", contractAddress: null, logs: [], logsBloom: "0x" + "0".repeat(512), status: "0x1", effectiveGasPrice: "0x0"};
+    }
+  }
+  return undefined;
+}
 const server = http.createServer((req,res) => {
   let body = "";
   req.on("data", c => body += c);
   req.on("end", () => {
     try {
       const rpc = JSON.parse(body || "{}");
-      const out = node.handleRpcRequest(rpc);
+      const ex = extraMethod(rpc);
+      const out = ex !== undefined ? {jsonrpc:"2.0", id: rpc.id, result: ex} : node.handleRpcRequest(rpc);
       if (rpc.method === "eth_sendRawTransaction" && out.result) saveState();
       res.writeHead(200, {"Content-Type":"application/json"});
       res.end(JSON.stringify(out));
