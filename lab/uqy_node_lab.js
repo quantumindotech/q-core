@@ -92,6 +92,8 @@ class UQYNodeLab {
         case "eth_sendRawTransaction": {
           const raw = params[0];
           const txObj = typeof raw === "string" && raw.startsWith("0x") ? JSON.parse(Buffer.from(raw.slice(2), "hex").toString("utf8")) : raw;
+          const acc = this.accounts.get(String(txObj.from || "").toLowerCase());
+          if (!acc || !acc.pqcPublicKeyHash) throw new Error("PQC_REQUIRED: JSON tx rejected for unbound account");
           result = this.processTransaction(txObj); break;
         }
       }

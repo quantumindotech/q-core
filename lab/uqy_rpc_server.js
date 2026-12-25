@@ -81,8 +81,8 @@ const server = http.createServer((req,res) => {
             const txObj = {chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce.toString(), value:(t.value / SCALE).toString(), fee:fee.toString()};
             node.processTransaction(txObj);
             const ethHash = "0x" + keccak256(Buffer.from(raw.slice(2), "hex")).toString("hex");
-            node.blocks[node.blocks.length-1].transactions[0].hash = ethHash;
-              for (const P of PEERS) fetch(P, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({jsonrpc:"2.0", id:1, method:"uqy_gossipTx", params:[txObj, ethHash]})}).then(r=>r.text()).then(t=>console.log("GOSSIP->", P, t)).catch(e=>console.log("GOSSIP_FAILED", e.message));
+            node.blocks[node.blocks.length-1].transactions[0].hash = ethHash; node.blocks[node.blocks.length-1].transactions[0].raw = raw;
+              for (const P of PEERS) fetch(P, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({jsonrpc:"2.0", id:1, method:"uqy_gossipTx", params:[raw, ethHash]})}).then(r=>r.text()).then(t=>console.log("GOSSIP->", P, t)).catch(e=>console.log("GOSSIP_FAILED", e.message));
             saveState();
             res.writeHead(200, {"Content-Type":"application/json"});
             return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:ethHash}));
@@ -100,13 +100,19 @@ const server = http.createServer((req,res) => {
       }
       if (rpc.method === "uqy_gossipTx") {
 
-        const [txObj, ethHash] = rpc.params;
+        const [raw, ethHash] = rpc.params;
+        if (typeof raw !== "string" || !raw.startsWith("0x")) throw new Error("GOSSIP_REJECTED: raw signed tx required");
+        const t = parseEthTx(raw);
+        const computed = "0x" + keccak256(Buffer.from(raw.slice(2), "hex")).toString("hex");
+        if (computed !== ethHash) throw new Error("GOSSIP_REJECTED: hash mismatch");
+        const SCALE = 10000000000n;
+        const txObj = {chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce.toString(), value:(t.value / SCALE).toString(), fee:(t.gasPrice * 21000n / SCALE).toString()};
 
         if (findTx(ethHash)) { res.writeHead(200, {"Content-Type":"application/json"}); return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:"duplicate"})); }
 
         node.processTransaction(txObj);
 
-        node.blocks[node.blocks.length-1].transactions[0].hash = ethHash;
+        node.blocks[node.blocks.length-1].transactions[0].hash = ethHash; node.blocks[node.blocks.length-1].transactions[0].raw = raw;
 
         saveState();
 
@@ -142,7 +148,18 @@ async function catchUp() {
       const blocks = await rpcCall(P, "uqy_getBlocks", [mine + 1, peerTop]);
       for (const b of blocks) for (const t of b.transactions) {
         if (findTx(t.hash)) continue;
-        node.processTransaction({chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce, value:t.value, fee:t.fee});
+        if (t.raw) {
+          const pt = parseEthTx(t.raw);
+          const computed = "0x" + keccak256(Buffer.from(t.raw.slice(2), "hex")).toString("hex");
+          if (computed !== t.hash) throw new Error("CATCHUP_REJECTED: hash mismatch");
+          const SCALE = 10000000000n;
+          node.processTransaction({chainId:pt.chainId, from:pt.from, to:pt.to, nonce:pt.nonce.toString(), value:(pt.value / SCALE).toString(), fee:(pt.gasPrice * 21000n / SCALE).toString()});
+          node.blocks[node.blocks.length-1].transactions[0].raw = t.raw;
+        } else if (t.pqcSignature) {
+          node.processTransaction({chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce, value:t.value, fee:t.fee, pqcSignature:t.pqcSignature, nextPQCPublicKeyHash:t.nextPQCPublicKeyHash});
+        } else {
+          throw new Error("CATCHUP_REJECTED: unsigned legacy tx " + t.hash);
+        }
         node.blocks[node.blocks.length-1].transactions[0].hash = t.hash;
       }
       saveState();
