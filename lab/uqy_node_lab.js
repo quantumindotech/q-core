@@ -108,6 +108,7 @@ class UQYNodeLab {
       const recipient = this.getAccount(tx.to);
       if (BigInt(tx.nonce) !== sender.nonce) throw new Error(`INVALID_NONCE: Expected ${sender.nonce}, got ${tx.nonce}`);
 
+      if (tx.bindPQCPublicKeyHash) this.registerAccountPQC(tx.from, tx.bindPQCPublicKeyHash);
       if (sender.pqcPublicKeyHash) {
         if (!tx.pqcSignature || !tx.nextPQCPublicKeyHash) throw new Error("PQC_REQUIRED: Missing pqcSignature or nextPQCPublicKeyHash");
         if (!/^0x[0-9a-fA-F]{64}$/.test(tx.nextPQCPublicKeyHash) || tx.nextPQCPublicKeyHash === sender.pqcPublicKeyHash) throw new Error("PQC_INVALID_ROTATION");
@@ -122,7 +123,7 @@ class UQYNodeLab {
       const prev = this.blocks[this.blocks.length - 1];
       const ts = blockTimestamp !== null ? BigInt(blockTimestamp) : prev.timestamp + 3n;
 
-      if (tx.bindPQCPublicKeyHash) this.registerAccountPQC(tx.from, tx.bindPQCPublicKeyHash);
+      
       if (tx.qmc6Action) {
         this.qmc6Enabled = true;
         this.qmc6.executeSignedAction(tx.from, tx.qmc6Action, ts);
@@ -192,7 +193,7 @@ class UQYNodeLab {
           const raw = params[0];
           const txObj = typeof raw === "string" && raw.startsWith("0x") ? JSON.parse(Buffer.from(raw.slice(2), "hex").toString("utf8")) : raw;
           const acc = this.accounts.get(String(txObj.from || "").toLowerCase());
-          if (!acc || !acc.pqcPublicKeyHash) throw new Error("PQC_REQUIRED: JSON tx rejected for unbound account");
+          if (!acc || (!acc.pqcPublicKeyHash && !txObj.bindPQCPublicKeyHash)) throw new Error("PQC_REQUIRED: JSON tx rejected for unbound account");
           result = this.processTransaction(txObj);
           break;
         }

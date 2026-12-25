@@ -78,8 +78,9 @@ const server = http.createServer((req,res) => {
   req.on("data", c => body += c);
   req.on("end", () => {
     try {
-      const rpc = JSON.parse(body || "{}"); console.log("RPC_IN", Array.isArray(rpc)?rpc.map(r=>r.method):rpc.method);
-      if (rpc.method === "eth_sendRawTransaction") {
+      const rpc = JSON.parse(body || "{}");
+      if (rpc.method === "uqy_bindPqcKey") throw new Error("RPC_FIREWALL_BLOCKED: Method 'uqy_bindPqcKey' is forbidden over HTTP RPC"); console.log("RPC_IN", Array.isArray(rpc)?rpc.map(r=>r.method):rpc.method);
+      if (rpc.method === "eth_sendRawTransaction" && typeof (rpc.params && rpc.params[0]) === "string") {
         const raw = rpc.params[0];
         const txt = Buffer.from(raw.slice(2), "hex").toString("utf8");
         if (!txt.startsWith("{")) {
@@ -89,7 +90,7 @@ const server = http.createServer((req,res) => {
             const fee = t.gasPrice * 21000n / SCALE;
             const senderAcc = node.getAccount(t.from);
             if (senderAcc && senderAcc.pqcPublicKeyHash) throw new Error("PQC_BOUND_ACCOUNT_REQUIRES_WOTS");
-            const txObj = {chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce.toString(), value:(t.value / SCALE).toString(), fee:fee.toString()};
+            let qmc6Action=null,bindPQCPublicKeyHash="";if(t.data&&t.data!=="0x"&&t.data.length>2){const dec=JSON.parse(Buffer.from(t.data.slice(2),"hex").toString("utf8"));qmc6Action=dec.qmc6Action||null;bindPQCPublicKeyHash=dec.bindPQCPublicKeyHash||"";}const txObj = {chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce.toString(), value:(t.value / SCALE).toString(), fee:fee.toString(), qmc6Action, bindPQCPublicKeyHash};
             node.processTransaction(txObj);
             const ethHash = "0x" + keccak256(Buffer.from(raw.slice(2), "hex")).toString("hex");
             node.blocks[node.blocks.length-1].transactions[0].hash = ethHash; node.blocks[node.blocks.length-1].transactions[0].raw = raw;
@@ -135,7 +136,7 @@ const server = http.createServer((req,res) => {
         const SCALE = 10000000000n;
         const senderAcc = node.getAccount(t.from);
         if (senderAcc && senderAcc.pqcPublicKeyHash) throw new Error("GOSSIP_REJECTED: PQC_BOUND_ACCOUNT_REQUIRES_WOTS");
-        const txObj = {chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce.toString(), value:(t.value / SCALE).toString(), fee:(t.gasPrice * 21000n / SCALE).toString()};
+        let qmc6Action=null,bindPQCPublicKeyHash="";if(t.data&&t.data!=="0x"&&t.data.length>2){const dec=JSON.parse(Buffer.from(t.data.slice(2),"hex").toString("utf8"));qmc6Action=dec.qmc6Action||null;bindPQCPublicKeyHash=dec.bindPQCPublicKeyHash||"";}const txObj = {chainId:t.chainId, from:t.from, to:t.to, nonce:t.nonce.toString(), value:(t.value / SCALE).toString(), fee:(t.gasPrice * 21000n / SCALE).toString(), qmc6Action, bindPQCPublicKeyHash};
 
         if (findTx(ethHash)) { res.writeHead(200, {"Content-Type":"application/json"}); return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:"duplicate"})); }
 
@@ -153,38 +154,6 @@ const server = http.createServer((req,res) => {
 
       }
 
-      if (rpc.method && rpc.method.startsWith("qmc6_")) {
-        const p = rpc.params || [];
-        let resData;
-        if (rpc.method === "qmc6_getBalances") {
-          const addr = p[0] || GENESIS_GOV;
-          resData = {};
-          for (let i = 0; i <= 5; i++) resData[ASSET_REGISTRY[i].ticker] = qmc6.getBalance(addr, i).toString();
-        } else if (rpc.method === "qmc6_convertToQMC") {
-          const { account, utilityId, amount } = p[0];
-          qmc6.convergeToZeroPoint(account, utilityId, BigInt(amount));
-          saveState();
-          resData = { status: "CONVERTED_1_TO_1", qmcBalance: qmc6.getBalance(account, 0).toString(), lockedReserve: qmc6.getLockedReserve(utilityId).toString() };
-        } else if (rpc.method === "qmc6_redeemFromQMC") {
-          const { account, targetUtilityId, amount } = p[0];
-          qmc6.redeemFromZeroPoint(account, targetUtilityId, BigInt(amount));
-          saveState();
-          resData = { status: "REDEEMED_1_TO_1", remainingQMC: qmc6.getBalance(account, 0).toString(), utilityBalance: qmc6.getBalance(account, targetUtilityId).toString() };
-        } else if (rpc.method === "qmc6_settleUtility") {
-          const { payer, merchant, utilityId, grossAmount } = p[0];
-          const tx = qmc6.settleUtilityPayment(payer, merchant, utilityId, BigInt(grossAmount));
-          saveState();
-          resData = { utilityId: tx.utilityId, merchantNet: tx.merchantNet.toString(), totalFee: tx.totalFee.toString() };
-        } else if (rpc.method === "qmc6_verifySolvency") {
-          const reserves = {};
-          for (let i = 1; i <= 5; i++) reserves[ASSET_REGISTRY[i].ticker] = qmc6.getLockedReserve(i).toString();
-          resData = { totalBackedQMCSupply: qmc6.totalBackedQMCSupply.toString(), lockedReserves: reserves };
-        } else {
-          throw new Error("UNKNOWN_QMC6_METHOD");
-        }
-        res.writeHead(200, {"Content-Type":"application/json"});
-        return res.end(JSON.stringify({jsonrpc:"2.0", id:rpc.id, result:resData}));
-      }
 
       const ex = extraMethod(rpc);
       const out = ex !== undefined ? {jsonrpc:"2.0", id: rpc.id, result: ex} : node.handleRpcRequest(rpc);
@@ -239,6 +208,8 @@ async function catchUp() {
                 nonce: pt.nonce.toString(),
                 value: (pt.value / SCALE).toString(),
                 fee: (pt.gasPrice * 21000n / SCALE).toString(),
+                qmc6Action: (pt.data && pt.data !== "0x" && pt.data.length > 2) ? (JSON.parse(Buffer.from(pt.data.slice(2), "hex").toString("utf8")).qmc6Action || null) : null,
+                bindPQCPublicKeyHash: (pt.data && pt.data !== "0x" && pt.data.length > 2) ? (JSON.parse(Buffer.from(pt.data.slice(2), "hex").toString("utf8")).bindPQCPublicKeyHash || "") : "",
               });
               node.blocks[node.blocks.length - 1].transactions[0].raw = t.raw;
             } else if (t.pqcSignature) {
@@ -249,6 +220,8 @@ async function catchUp() {
                 nonce: t.nonce,
                 value: t.value,
                 fee: t.fee,
+                bindPQCPublicKeyHash: t.bindPQCPublicKeyHash || "",
+                qmc6Action: t.qmc6Action || null,
                 pqcSignature: t.pqcSignature,
                 nextPQCPublicKeyHash: t.nextPQCPublicKeyHash,
               });
