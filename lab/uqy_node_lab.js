@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { verifyWOTS, sha256Hex, hashChain } = require("./pqc_research_module");
+const { verifyStatelessPQC } = require("./uny_stateless_pqc");
 const { NativeQMC6Engine, ASSET_REGISTRY } = require("./qmc6_native_module");
 
 const genesisPath = path.join(__dirname, "../genesis/uqy_genesis.json");
@@ -110,9 +111,16 @@ class UQYNodeLab {
 
       if (tx.bindPQCPublicKeyHash) this.registerAccountPQC(tx.from, tx.bindPQCPublicKeyHash);
       if (sender.pqcPublicKeyHash) {
-        if (!tx.pqcSignature || !tx.nextPQCPublicKeyHash) throw new Error("PQC_REQUIRED: Missing pqcSignature or nextPQCPublicKeyHash");
-        if (!/^0x[0-9a-fA-F]{64}$/.test(tx.nextPQCPublicKeyHash) || tx.nextPQCPublicKeyHash === sender.pqcPublicKeyHash) throw new Error("PQC_INVALID_ROTATION");
-        if (!verifyWOTS(this.computeTxSigningHash(tx), tx.pqcSignature, sender.pqcPublicKeyHash)) throw new Error("PQC_SIGNATURE_INVALID: WOTS+ verification failed");
+        if (!tx.pqcSignature) throw new Error("PQC_REQUIRED: Missing pqcSignature");
+        if (tx.pqcSignature && !Array.isArray(tx.pqcSignature) && tx.pqcSignature.scheme) {
+          if (!verifyStatelessPQC(this.computeTxSigningHash(tx), tx.pqcSignature, sender.pqcPublicKeyHash)) {
+            throw new Error("PQC_SIGNATURE_INVALID: Stateless PQC verification failed");
+          }
+        } else {
+          if (!tx.nextPQCPublicKeyHash) throw new Error("PQC_REQUIRED: Missing pqcSignature or nextPQCPublicKeyHash");
+          if (!/^0x[0-9a-fA-F]{64}$/.test(tx.nextPQCPublicKeyHash) || tx.nextPQCPublicKeyHash === sender.pqcPublicKeyHash) throw new Error("PQC_INVALID_ROTATION");
+          if (!verifyWOTS(this.computeTxSigningHash(tx), tx.pqcSignature, sender.pqcPublicKeyHash)) throw new Error("PQC_SIGNATURE_INVALID: WOTS+ verification failed");
+        }
       }
 
       const value = BigInt(tx.value || 0n);
