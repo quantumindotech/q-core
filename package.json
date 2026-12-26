@@ -1,0 +1,14 @@
+{
+  "name": "q-core",
+  "version": "0.5.0-premainnet",
+  "description": "Master Core Architectural Controller & Sovereign Layer-1 Validation Suite (UQY / UTY / UNY / QMC6 / OCTO-Sentinel)",
+  "private": true,
+  "scripts": {
+    "test": "node lab/run_all_gates.js",
+    "node:start": "PORT=8545 STATE=data/uqy_state.json NAME=Q-CORELAB-MAIN node lab/uqy_rpc_server.js",
+    "portal:start": "python3 -m http.server 8080 --bind 127.0.0.1 -d portal"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
