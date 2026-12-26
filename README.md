@@ -31,7 +31,8 @@ The following repositories are related projects with their own scope and lifecyc
 | Quantum Tokenization | [quantumindotech/QuantumTokenization](https://github.com/quantumindotech/QuantumTokenization) |
 | Metaportation | [Sovereign-Titan-Genesis/METAPORTATION](https://github.com/Sovereign-Titan-Genesis/METAPORTATION) |
 | Quorum State | [Sovereign-Titan-Genesis/Quorum-State](https://github.com/Sovereign-Titan-Genesis/Quorum-State) |
-| STG Chain | [Sovereign-Titan-Genesis/STG-Chain](https://github.com/Sovereign-Titan-Genesis/STG-Chain) |
+| STG Chain | [Sovereign-Titan-Genesis/STG-Chain |
+| SSPA Human Rights Ledger (Call for Code 2026) | Sovereign-Titan-Genesis/SSPA-HumanRights-Ledger](https://github.com/Sovereign-Titan-Genesis/STG-Chain) |
 
 Additional integrations, including any trade engine or bridge, will be listed only after their canonical repositories and interfaces are verified.
 
