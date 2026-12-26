@@ -1,0 +1,39 @@
+name: Q-CORE Sovereign Verification CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-all-gates:
+    name: Run 11 Verification Suites (53 Assertions) & SHA-256 Audit
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20.x, 22.x]
+
+    steps:
+      - name: Checkout q-core repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Syntax check all JavaScript modules
+        run: |
+          for f in lab/*.js; do
+            node --check "$f"
+          done
+
+      - name: Execute master verification suite (npm test - 53 assertions)
+        run: npm test
+
+      - name: Verify Cycle III SHA-256 artifact manifest
+        run: sha256sum -c docs/decision-logs/CYCLE_III_ARTIFACT_HASHES.txt
