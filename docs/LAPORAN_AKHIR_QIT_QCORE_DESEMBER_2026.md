@@ -1,28 +1,29 @@
 # LAPORAN AKHIR TAHUN & RINGKASAN EKSEKUTIF — Q-CORE / QIT (DESEMBER 2026)
 
-* **Tanggal Penutupan Buku:** 25 Desember 2026
+* **Tanggal Penutupan Buku:** 26 Desember 2026
 * **Repositori Kanonik:** `https://github.com`
-* **Checkpoint Commit Final:** `ee10782`
-* **Status Klasifikasi:** *Evidence-First Architecture & Deterministic Lab Validation (Non-Production Mainnet)*
+* **Checkpoint Kode Konsensus:** `ee10782`
+* **Bukti Uji Langsung MetaMask (`Q-CORELAB`):** `0xc87827033f13438b75f195ff82f79bf2f5c8882f6a94af35b7fc94ab095cd164` (`-10.000 UTY`, Dikonfirmasi)
+* **Posisi Arsitektur:** **Layer 1 (`L1`) Sovereign Ledger (`UQY` + `UTY` + `QMC⁶`)** | **Layer 0 (`L0`)** Riset Koordinasi Lintas-Rantai (`QMC`)
+* **Status Klasifikasi:** *Evidence-First Architecture & Deterministic Lab Validation (Pre-Mainnet / Non-Production)*
 
 ---
 
 ## I. RINGKASAN EKSEKUTIF (EXECUTIVE SUMMARY)
 
-Sepanjang penutupan siklus Desember 2026, seluruh fondasi arsitektur **Quantum Indotech (`QIT`)** dan **Master Architectural Controller (`Q-CORE`)** telah dikonsolidasikan ke dalam satu kerangka *Evidence-First* yang memisahkan secara ketat antara fakta *on-chain* eksternal, protokol laboratorium mandiri, dan rencana pengembangan 2027:
+Sepanjang penutupan siklus Desember 2026, seluruh fondasi arsitektur **Quantum Indotech (`QIT`)** dan **Master Architectural Controller (`Q-CORE`)** telah dikonsolidasikan ke dalam kerangka kerja *Evidence-First* dan *Anti-Fragile* yang memisahkan secara jujur antara jejak *on-chain* historis, validasi laboratorium deterministik, dan syarat ketat menuju Mainnet:
 
-1. **Pemisahan Fakta On-Chain Eksternal (BSC Mainnet):**
-   * Kontrak *Quantum Registry (`Q-Reg`)* dan *Quantum Sovereign Ecosystem (`QSE`)* tercatat sebagai jejak registrasi historis di BNB Smart Chain Mainnet, sementara token *AKSA* tercatat berstatus **Fase 4 INCOMPLETE** (tidak diklaim sebagai produksi aktif maupun instrumen keuangan berizin).
-2. **Protokol Mandiri Terpadu (`UTY – UNY – UQY` & `QMC⁶`):**
-   * **Jaringan & Koin Dasar (`UQY` & `UTY`):** Berjalan deterministik pada **Chain ID `180810` (`0x2c24a`)** dengan presisi **`8 desimal`**, mendukung penandatanganan transaksi **ECDSA** (kompatibel MetaMask) maupun **Post-Quantum Cryptography (`WOTS+`)** dengan rotasi kunci satu kali pakai.
-   * **Keluarga Aset Koperasi (`QMC⁶`):** Mengintegrasikan **`QMC` (Icon Z)** serta 5 utilitas riil (**`KOPI`, `EDU`, `JAMU`, `ART`, `FOOD`**) dengan jaminan cadangan terkunci **1:1**, biaya kliring mikro **`360 PPM` (`0,036%`)**, pembagian otomatis **Tesla `3:6:9`**, distribusi poin relawan **`MATO` O(1)**, serta *timelock* tata kelola 48 jam.
-3. **Konsolidasi Keamanan & Integrasi Jalur Tunggal (`ee10782`):**
-   * Seluruh mutasi saldo `UTY` maupun `QMC⁶` wajib melewati satu jalur transaksi bertanda tangan (`Signed RPC Request -> Signature Verification -> Nonce & Account Auth -> State Transition -> Block & StateRoot Execution -> Full Persistence -> Receipt`).
-   * Dilengkapi firewall HTTP RPC (`RPC_FIREWALL_BLOCKED`), batas paginasi blok (`MAX_BLOCK_BATCH = 50`), serta *atomic rollback* otomatis saat terjadi ketidakcocokan `stateRoot` antar-node (`CATCHUP_ROLLBACK`).
+1. **Kejujuran Status On-Chain Eksternal (BSC Mainnet):**
+   * Kontrak *Quantum Registry (`Q-Reg`)* dan *Quantum Sovereign Ecosystem (`QSE`)* dicatat apa adanya sebagai artefak registrasi historis di BNB Smart Chain Mainnet, sementara token *AKSA* diklasifikasikan berstatus **Fase 4 INCOMPLETE** (bukan instrumen produksi aktif).
+2. **Protokol Mandiri Layer 1 (`UTY – UNY – UQY` & `QMC⁶`):**
+   * **Jaringan & Koin Dasar (`UQY` & `UTY`):** Berjalan deterministik pada **Chain ID `180810` (`0x2c24a`)** dengan presisi **`8 desimal`**, mendukung transaksi **ECDSA** (teruji langsung di MetaMask dengan bukti transaksi `0xc87827033f13438b75f195ff82f79bf2f5c8882f6a94af35b7fc94ab095cd164`) maupun tanda tangan **PQC (`WOTS+`)**.
+   * **Keluarga Aset Koperasi (`QMC⁶`):** Mengintegrasikan **`QMC` (Icon Z)** serta 5 utilitas riil (**`KOPI`, `EDU`, `JAMU`, `ART`, `FOOD`**) dengan jaminan cadangan terkunci **1:1**, tarif kliring mikro super ringan **`360 PPM` (`0,036%`)**, pembagian otomatis **Tesla `3:6:9`**, distribusi poin relawan **`MATO` O(1)**, serta *timelock* tata kelola 48 jam—dirancang sebagai alternatif transaksi ekonomi riil desa yang bebas dari bunga bank tinggi maupun jeratan ijon.
+3. **Jalur Eksekusi Tunggal & Pertahanan Berlapis (`ee10782`):**
+   * Seluruh mutasi saldo `UTY` maupun `QMC⁶` diproses melalui satu jalur transaksi bertanda tangan (`Signed RPC Request -> Signature Verification -> Nonce & Account Auth -> State Transition -> Block & StateRoot Execution -> Full Persistence -> Receipt`), dilengkapi firewall HTTP RPC, batas paginasi blok (`50` blok), dan *atomic rollback* saat *state* antar-node tidak cocok (`CATCHUP_ROLLBACK`).
 
 ---
 
-## II. REKAPITULASI BUKTI PENGUJIAN OTOMATIS (25 DESEMBER 2026)
+## II. REKAPITULASI BUKTI PENGUJIAN OTOMATIS (`27/27 PASS`)
 
 | Suite Pengujian | Perintah Eksekusi | Hasil Verifikasi |
 | :--- | :--- | :--- |
@@ -33,7 +34,7 @@ Sepanjang penutupan siklus Desember 2026, seluruh fondasi arsitektur **Quantum I
 
 ---
 
-## III. LAMPIRAN A — MANIFEST INTEGRITAS ARTEFAK (`SHA-256`) & LOG CHECKPOINT
+## III. LAMPIRAN A — MANIFEST INTEGRITAS ARTEFAK (`SHA-256`)
 
 Seluruh berkas kode sumber, kontrak referensi Solidity, dan spesifikasi protokol dikunci menggunakan sidik jari kriptografis `SHA-256` berikut:
 
@@ -60,44 +61,30 @@ a67c7df8674d1799aebaf3a1213b123a6ee20f3b5b4552f6d1890425e5f85d86  contracts/QMC5
 ef0ae2be87a9e5c1b50b57ce960d5247eb3aef2ca84d4727414bd2a7dab4e5d3  docs/specifications/GENESIS_SPECIFICATION.md
 6488e320f5f8c53c9a3792c6d70a0d8876d2e904f67a9009b6045091ea713843  docs/specifications/GOVERNANCE_COST_ALLOCATION.md
 1a3a69140d097cd6ce784c2d2c396c3725615e8c79015baaf0b3a16ce307de8c  docs/specifications/MATO_AND_UNY_SPEC.md
+c7bef81e03fd82fbfceeb29e893f967358778bc9adc44a3f0b00ff79f5c81849  docs/specifications/PRE_MAINNET_GATE_CHECKLIST.md
 cb919da41226afa4ae6e18838ce74517c8a1004b9e390232e5a8f14fbf8d8a53  docs/specifications/QMC6_MIGRATION_SPEC.md
 7f3e4ddba522462eaf3263e6c5c3c7e988abbf20f7138679a41161d43de655dd  docs/specifications/QSE_MULTILAYER_BRIDGE_SPEC.md
 242cb4dbf9808451b684d9e9a445f8d0f4e990d6e646ec9753ed572d71b743f1  docs/specifications/REGIONAL_INFRASTRUCTURE.md
 e9a856b9b2e00b7a6d513c0afaa547ad7580d043d94d5490edb7518de2105387  docs/specifications/RPC_GATEWAY_ARCHITECTURE.md
+e26df87140c651fc7547a5bc20475666f6701944b29626fc9c13971588af0ebf  docs/specifications/UNY_STATELESS_PQC_SPEC.md
 c219a626b1ade5321f0e692dd8b07816c1344d30c44cc275b177ecbfc02b4aa6  docs/specifications/UTY_GENESIS_TAU.md
 ```
 
-### Riwayat Commit Final Penutupan 2026
-```text
-ee10782 feat(consensus): unify QMC6 native asset family into signed UQY block execution and full persistence (6/6)
-ea03049 feat(qmc6): tahap B integrasi node+RPC, restore uqy_bindPqcKey
-1ea08c3 feat(eth_tx): expose tx data field for signed qmc6Action payload
-ac324fd feat(rpc): integrate persistent QMC6 state engine into uqy_rpc_server alongside native UTY
-050b041 feat(security): enforce PQC binding, uqy_getBlocks batch cap, and atomic catchUp rollback (4/4)
-7af6287 docs: evidence for signed gossip/catchup fix 7777c98
-```
+---
+
+## IV. LAMPIRAN B — STANDAR PQC STATELESS (`UNY`) & GERBANG PRA-MAINNET (*PRE-MAINNET GATE*)
+
+Untuk memastikan jaringan **Layer 1 `UQY`** benar-benar *anti-fragile*, ramah bagi masyarakat awam di pelosok desa, dan mencapai standar *zero-defect* sebelum Mainnet, seluruh pengembangan lanjutan wajib memenuhi dua dokumen spesifikasi resmi berikut:
+
+1. **Spesifikasi PQC Stateless Dompet UNY (`docs/specifications/UNY_STATELESS_PQC_SPEC.md`):**
+   - Menggantikan ketergantungan *state* kunci sekali pakai (`WOTS+`) dengan **NIST FIPS 204 (`ML-DSA-65`)** untuk akun masyarakat/UMKM desa dan **NIST FIPS 205 (`SLH-DSA-SHA2-128s`)** untuk brankas koperasi/`Q-State`, sehingga warga cukup memiliki satu frasa pemulihan seumur hidup tanpa risiko kehilangan dana saat putus sinyal atau ganti ponsel.
+2. **Checklist 6 Gerbang Wajib Pra-Mainnet (`docs/specifications/PRE_MAINNET_GATE_CHECKLIST.md`):**
+   - **Gate 1:** Konsensus BFT Multi-Validator (`>= 2/3` kuorum & *anti-equivocation slashing*).
+   - **Gate 2:** Implementasi penuh PQC Stateless (`ML-DSA-65` & `SLH-DSA`).
+   - **Gate 3:** Migrasi database *state* ke RocksDB / Merkle Patricia Trie (*light-client proof* & >1.000 TPS).
+   - **Gate 4:** Jaringan P2P terenkripsi, *rate-limiting* RPC, & proteksi spam *mempool*.
+   - **Gate 5:** >= 100.000 iterasi *fuzz testing* & *chaos simulation* dengan **0 crash / 0 state divergence**.
+   - **Gate 6:** Audit keamanan kriptografi independen & *incentivized public testnet* 60 hari.
 
 ---
-*Dokumen ini disusun otomatis dari artefak terverifikasi pada repositori `quantumindotech/q-core` sebagai arsip resmi penutupan tahun 2026.*
-
-## IV. BUKTI TRANSAKSI PENUTUP 2026 (ON-CHAIN EVIDENCE)
-
-Terverifikasi langsung dari receipt node Q-CORELAB, bukan hanya laporan MetaMask:
-
-```text
-Network      : Q-CORELAB (chainId 180810 / 0x2c24a)
-Date         : 25 December 2026, 21:06 WIB
-Asset        : UTY
-Amount       : 10,000 UTY (value 0x21e19e0c9bab2400000)
-From         : 0x512ae495d7182ce0712dff8d5888cfe0d6da2050
-To           : 0x53c5fa6d2553c7ff9b1597ca63b47cf7ac5fe41d
-Nonce        : 13
-Gas Used     : 21000 (0x5208)
-Status       : Confirmed (receipt status 0x1, node-verified)
-Block Number : 16 (0x10)
-Block Hash   : 0x3c36632abb4107ac13fda8f16df8d7c4fa005a3edd422f8dc5bcc7a5633f4dc9
-TX Hash      : 0xc87827033f13438b75f195ff82f79bf2f5c8882f6a94af35b7fc94ab095cd164
-```
-
-### Catatan Audit untuk 2027
-Audit persistensi lengkap dan otorisasi QMC6 pada checkpoint ac324fd tetap masuk daftar 2027. Transaksi UTY yang berhasil tidak membuktikan seluruh jalur QMC6 aman.
+*Arsip resmi penutupan buku Desember 2026 & panduan rekayasa menuju Mainnet 2027 — `quantumindotech/q-core`.*
