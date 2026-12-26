@@ -15,7 +15,7 @@ const SUITES = [
   { id: "INFRA-PORTAL", name: "3-Region Infra, UNY Wallet Signing & Runbook (3 assertions)", file: "gate_infra_portal.test.js" },
   { id: "GATE-L0-BRG",  name: "Gate L0-Bridge: QSE Cross-Chain Merkle Relay (4 assertions)", file: "gate_l0_bridge.test.js" },
   { id: "FIELD-SCHEMA", name: "Field Data CSV, Codebook & Offline Collector (4 assertions)", file: "gate_field_schema.test.js" },
-  { id: "SPSS-ANALYZER", name: "SPSS Field Analyzer & Evidence Filter (3 assertions)", file: "gate_spss_analyzer.test.js" },
+  { id: "SPSS-ANALYZER", name: "SPSS Field Analyzer & Impact Report Generator (4 assertions)", file: "gate_spss_analyzer.test.js" },
   { id: "TESTNET-3REG", name: "3-Region (APAC/UAE/EU) Incentivized Testnet E2E (4 assertions)", file: "testnet_3region_e2e.test.js" },
 ];
 
@@ -45,5 +45,5 @@ for (const s of SUITES) {
 
 const totalMs = Date.now() - startAll;
 console.log("------------------------------------------------------------------------");
-console.log(`🎉 ALL ${passed}/${SUITES.length} VERIFICATION SUITES (67 ASSERTIONS) PASSED IN ${totalMs} ms!`);
+console.log(`🎉 ALL ${passed}/${SUITES.length} VERIFICATION SUITES (68 ASSERTIONS) PASSED IN ${totalMs} ms!`);
 console.log("========================================================================");

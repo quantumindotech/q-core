@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node lab/run_all_gates.js",
     "node:start": "PORT=8545 STATE=data/uqy_state.json NAME=Q-CORELAB-MAIN node lab/uqy_rpc_server.js",
-    "portal:start": "python3 -m http.server 8080 --bind 127.0.0.1 -d portal"
+    "portal:start": "python3 -m http.server 8080 --bind 127.0.0.1 -d portal",
+    "report:impact": "node lab/generate_impact_report.js"
   },
   "engines": {
     "node": ">=20.0.0"
