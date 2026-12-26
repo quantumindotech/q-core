@@ -6,6 +6,8 @@ const { ASSET_REGISTRY } = require("./qmc6_native_module");
 const GENESIS_GOV = "0x5E2839A02B9031180C3DE7C376Fe96118DB6d71E";
 const { parseEthTx, keccak256 } = require("./eth_tx");
 const { IPRateLimiter } = require("./uqy_p2p_mempool_firewall");
+const { OctoAuditSentinel } = require("./octo_audit_sentinel");
+const octoSentinel = new OctoAuditSentinel("OCTO-PORTAL-READONLY-01");
 const rpcLimiter = new IPRateLimiter(200, 200);
 const node = new UQYNodeLab();
 const qmc6 = node.qmc6;
@@ -46,6 +48,7 @@ function findTx(hash) {
 function extraMethod(rpc) {
   const params = rpc.params || [];
   switch (rpc.method) {
+    case "octo_getAuditReport": return octoSentinel.auditNodeState(node);
     case "eth_getCode": return "0x";
     case "eth_feeHistory": return {oldestBlock: "0x0", baseFeePerGas: ["0x0","0x0"], gasUsedRatio: [0]};
     case "eth_getBlockByHash": {

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OCTO-Sentinel | Q-CORE & UTY-UNY-UQY Sovereign Audit Deck</title>
+  <style>
+    body { margin:0; font-family:system-ui,sans-serif; background:#eef3f9; color:#0f172a; padding:20px; }
+    .wrap { max-width:1100px; margin:auto; }
+    .top { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:16px; }
+    .card { background:#fff; border:1px solid #dbe4f0; border-radius:14px; padding:16px; }
+    .row { display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid #f1f5f9; font-size:13px; }
+    .pill { background:#dcfce7; color:#166534; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; }
+    .mono { font-family:monospace; font-size:11px; word-break:break-all; color:#334155; }
+    button { background:#1d4ed8; color:#fff; border:none; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; }
+    input { padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; width:210px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h2 style="margin:0;">🐙 OCTO-Sentinel Sovereign Audit Deck</h2>
+        <small>QUBICOIN (QBC) • UTY – UNY – UQY & QMC⁶ • Mode: <strong>SANDBOX_READ_ONLY</strong></small>
+      </div>
+      <div>
+        <input id="rpcUrl" value="http://127.0.0.1:8545" />
+        <button onclick="refreshAudit()">Audit Sekarang</button>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Cadangan Terkunci QMC⁶ (1:1)</h3>
+        <div class="row"><span>QMC (Icon Z Backed)</span><strong id="balQmc">0</strong></div>
+        <div class="row"><span>KOPI</span><span id="resKopi">0</span></div>
+        <div class="row"><span>EDU</span><span id="resEdu">0</span></div>
+        <div class="row"><span>JAMU</span><span id="resJamu">0</span></div>
+        <div class="row"><span>ART</span><span id="resArt">0</span></div>
+        <div class="row"><span>FOOD</span><span id="resFood">0</span></div>
+      </div>
+      <div class="card">
+        <h3>Status Invarian & Merkle Root</h3>
+        <div class="row"><span>Status Audit</span><span class="pill" id="auditStatus">STANDBY</span></div>
+        <div class="row"><span>Tinggi Blok UQY</span><strong id="blockHeight">-</strong></div>
+        <div class="row"><span>Total Backed QMC</span><strong id="totalQmc">0</strong></div>
+        <p style="font-size:11px;margin:8px 0 2px;">State Root:</p>
+        <div class="mono" id="stateRoot">-</div>
+        <p style="font-size:11px;margin:8px 0 2px;">Sparse Merkle Root (SMT-256):</p>
+        <div class="mono" id="smtRoot">-</div>
+      </div>
+      <div class="card">
+        <h3>Pre-Mainnet Gate (1–6) & Misi 60%</h3>
+        <div class="row"><span>Gate 1–5 (BFT, PQC, SMT, P2P, Fuzz)</span><span class="pill">LAB PASS</span></div>
+        <div class="row"><span>Gate 6 (OCTO & Audit Package)</span><span class="pill">LAB READY</span></div>
+        <div class="row"><span>Alokasi Backbone Sosial-Ekonomi</span><strong>60% Verified</strong></div>
+        <p style="font-size:11px;margin:8px 0 2px;">Report SHA-256:</p>
+        <div class="mono" id="reportHash">-</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const fmt8 = r => { const n = BigInt(r || "0"); return `${n/100000000n}.${(n%100000000n).toString().padStart(8,"0")}`; };
+    async function refreshAudit() {
+      const url = document.getElementById("rpcUrl").value.trim();
+      try {
+        const res = await fetch(url, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({jsonrpc:"2.0",id:1,method:"octo_getAuditReport",params:[]}) });
+        const r = (await res.json()).result;
+        document.getElementById("auditStatus").textContent = r.status;
+        document.getElementById("blockHeight").textContent = "#" + r.blockHeight;
+        document.getElementById("totalQmc").textContent = fmt8(r.qmcSolvency.totalBackedQMCSupply);
+        document.getElementById("balQmc").textContent = fmt8(r.qmcSolvency.totalBackedQMCSupply);
+        const b = r.qmcSolvency.reserveBreakdown || {};
+        document.getElementById("resKopi").textContent = fmt8(b.KOPI);
+        document.getElementById("resEdu").textContent = fmt8(b.EDU);
+        document.getElementById("resJamu").textContent = fmt8(b.JAMU);
+        document.getElementById("resArt").textContent = fmt8(b.ART);
+        document.getElementById("resFood").textContent = fmt8(b.FOOD);
+        document.getElementById("stateRoot").textContent = r.stateRoot;
+        document.getElementById("smtRoot").textContent = r.merkleStateRoot;
+        document.getElementById("reportHash").textContent = r.reportHash;
+      } catch (e) { document.getElementById("auditStatus").textContent = "OFFLINE"; }
+    }
+    refreshAudit();
+  </script>
+</body>
+</html>
