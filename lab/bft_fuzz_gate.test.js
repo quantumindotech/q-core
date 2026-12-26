@@ -146,7 +146,7 @@ function run() {
     () => ({})
   );
 
-  for (let i = 0; i < 5000; i++) {
+  for (let i = 0; i < 100000; i++) {
     const mutated = fuzzVectors[i % fuzzVectors.length]();
     try {
       apac1.proposeNextBlock(new Array(mutated), i % 5);
@@ -155,7 +155,7 @@ function run() {
     }
   }
   assert.strictEqual(apac1.engine.computeStateRoot(), snapshotBeforeFuzz, "State tidak boleh berubah akibat fuzzing");
-  console.log("✅ [PASS 4/4] 5.000 iterasi fuzzing & chaos simulation lulus: 0 crash & 0 state divergence");
+  console.log("✅ [PASS 4/4] 100.000 iterasi fuzzing & chaos simulation lulus: 0 crash & 0 state divergence");
 
   console.log("----------------------------------------------------");
   console.log("🎉 GATE 1 & GATE 5 (BFT MULTI-VALIDATOR + FUZZING): 4/4 LULUS SEMPURNA!");

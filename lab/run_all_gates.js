@@ -6,7 +6,7 @@ const SUITES = [
   { id: "CYCLE-II-SEC", name: "UTY-UNY-UQY Security Consolidation (4 assertions)", file: "consolidation.test.js" },
   { id: "CYCLE-II-MIG", name: "QMC5 -> QMC6 Migration Invariance (5 assertions)", file: "qmc6_migration.test.js" },
   { id: "CYCLE-II-UNI", name: "Unified Signed UTY + QMC6 Chain (6 assertions)", file: "unified_qmc6_chain.test.js" },
-  { id: "GATE-1-5-BFT", name: "Gate 1 & 5: Multi-Validator BFT + 5k Fuzzing (4 assertions)", file: "bft_fuzz_gate.test.js" },
+  { id: "GATE-1-5-BFT", name: "Gate 1 & 5: Multi-Validator BFT + 100k Fuzzing (4 assertions)", file: "bft_fuzz_gate.test.js" },
   { id: "GATE-2-PQC",   name: "Gate 2: UNY Stateless PQC Merkle-SLH (4 assertions)", file: "gate2_stateless_pqc.test.js" },
   { id: "GATE-3-SMT",   name: "Gate 3: Sparse Merkle State DB & WAL (4 assertions)", file: "gate3_merkle_state.test.js" },
   { id: "GATE-3-RPC",   name: "Gate 3 RPC: Light-Client Merkle Proofs (3 assertions)", file: "gate3_rpc_proof.test.js" },
