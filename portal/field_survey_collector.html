@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Q-CORE Field Collector — Pendataan Offline-First 60% Sabang–Merauke</title>
+  <style>
+    body { margin:0; font-family:system-ui,sans-serif; background:#f4f7f5; color:#0f172a; padding:14px; }
+    .wrap { max-width:560px; margin:auto; }
+    .hdr { background:#15803d; color:#fff; padding:14px; border-radius:12px; margin-bottom:12px; }
+    .card { background:#fff; border:1px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:12px; }
+    label { display:block; font-size:11px; font-weight:700; margin:6px 0 3px; color:#475569; }
+    input, select { width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; }
+    button { width:100%; background:#15803d; color:#fff; border:none; border-radius:8px; padding:10px; font-weight:700; cursor:pointer; margin-top:10px; }
+    button.blue { background:#1d4ed8; }
+    pre { font-size:11px; overflow-x:auto; background:#0f172a; color:#e2e8f0; padding:10px; border-radius:8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hdr"><strong>📋 Pendataan Lapangan QMC⁶ & UTY (Offline-First)</strong><br/><small>Backbone 60% • Desa Petani & Nelayan Pesisir • Siap SPSS</small></div>
+    <div class="card">
+      <label>Kode Record (PROV-KAB-TGL-NO)</label><input id="record_id" placeholder="ACEH-ATENG-20261226-0001" />
+      <label>Tanggal Survei</label><input id="tanggal_survei" type="date" />
+      <label>Koridor Wilayah (1=Sumatera..6=Maluku/Papua)</label><select id="koridor_wilayah"><option value="1">1 - Sumatera</option><option value="2">2 - Jawa & Bali</option><option value="3">3 - Kalimantan</option><option value="4">4 - Sulawesi</option><option value="5">5 - Nusa Tenggara</option><option value="6">6 - Maluku & Papua</option></select>
+      <label>Provinsi</label><input id="provinsi" placeholder="Aceh" />
+      <label>Kabupaten / Kota</label><input id="kabupaten_kota" placeholder="Aceh Tengah" />
+      <label>Nama Desa</label><input id="nama_desa" placeholder="Desa Bintang" />
+      <label>Tipologi Desa</label><select id="tipologi_desa"><option value="1">1 - Desa Petani</option><option value="2">2 - Desa Nelayan Pesisir</option><option value="3">3 - Desa Campuran/UMKM</option></select>
+      <label>Kategori Penerima</label><select id="kategori_penerima"><option value="1">1 - Petani/Nelayan</option><option value="2">2 - Warung Desa</option><option value="3">3 - Koperasi</option><option value="4">4 - Sekolah/Poskesdes</option></select>
+      <label>Dompet UNY (42 char 0x...)</label><input id="wallet_addr_uny" placeholder="0x..." />
+      <label>Tx Hash UQY (66 char 0x...)</label><input id="tx_hash_uqy" placeholder="0x..." />
+      <label>Kode Aset QMC⁶</label><select id="kode_aset_qmc6"><option value="1">1 - KOPI</option><option value="5">5 - FOOD</option><option value="2">2 - EDU</option><option value="3">3 - JAMU</option><option value="4">4 - ART</option><option value="0">0 - QMC</option><option value="9">9 - UTY</option></select>
+      <label>Nominal Aset</label><input id="nominal_aset_unit" type="number" step="0.01" placeholder="100.00" />
+      <label>Poin Relawan MATO</label><input id="poin_relawan_mato" type="number" step="0.01" value="0.00" />
+      <label>Sumber Modal Lama</label><select id="sumber_modal_sebelumnya"><option value="1">1 - Tengkulak/Ijon</option><option value="2">2 - Pinjaman Bunga Tinggi</option><option value="3">3 - Bank</option><option value="4">4 - Modal Sendiri</option></select>
+      <label>Bunga / Potongan Lama (%)</label><input id="bunga_beban_lama_pct" type="number" step="0.01" placeholder="15.00" />
+      <label>Status Verifikasi</label><select id="status_verifikasi_lapangan"><option value="1">1 - Terverifikasi</option><option value="0">0 - Menunggu</option></select>
+      <button onclick="addRecord()">Simpan Offline</button>
+      <p id="statusMsg" style="font-size:12px;">Siap mencatat offline.</p>
+    </div>
+    <div class="card">
+      <button class="blue" onclick="downloadCsv()">Unduh data_lapangan_riil.csv (<span id="countBadge">0</span> baris)</button>
+      <pre id="csvPreview"></pre>
+    </div>
+  </div>
+  <script>
+    const STORAGE_KEY = "QCORE_FIELD_SURVEY_ROWS_V1";
+    const HEADER = "record_id,tanggal_survei,koridor_wilayah,provinsi,kabupaten_kota,nama_desa,tipologi_desa,kategori_penerima,wallet_addr_uny,tx_hash_uqy,kode_aset_qmc6,nominal_aset_unit,poin_relawan_mato,sumber_modal_sebelumnya,bunga_beban_lama_pct,penurunan_biaya_transaksi_pct,status_verifikasi_lapangan";
+    document.getElementById("tanggal_survei").value = new Date().toISOString().slice(0, 10);
+    const loadRows = () => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; } };
+    const clean = v => String(v || "").replace(/[\r\n,]+/g, " ").trim();
+    const buildCsv = () => [HEADER, ...loadRows()].join("\n") + "\n";
+    function render() { const r = loadRows(); document.getElementById("countBadge").textContent = r.length; document.getElementById("csvPreview").textContent = buildCsv(); }
+    function addRecord() {
+      const m = document.getElementById("statusMsg");
+      const rec = clean(document.getElementById("record_id").value), tgl = clean(document.getElementById("tanggal_survei").value);
+      const w = document.getElementById("wallet_addr_uny").value.trim(), tx = document.getElementById("tx_hash_uqy").value.trim();
+      const nom = Number(document.getElementById("nominal_aset_unit").value), bl = Number(document.getElementById("bunga_beban_lama_pct").value);
+      if (!rec || !tgl || !/^0x[0-9a-fA-F]{40}$/.test(w) || !/^0x[0-9a-fA-F]{64}$/.test(tx) || !(nom > 0)) { m.textContent = "Periksa format 0x... & nominal!"; return; }
+      const hemat = Math.max(0, bl - 0.036).toFixed(2);
+      const row = [rec, tgl, koridor_wilayah.value, clean(provinsi.value), clean(kabupaten_kota.value), clean(nama_desa.value), tipologi_desa.value, kategori_penerima.value, w, tx, kode_aset_qmc6.value, nom.toFixed(2), Number(poin_relawan_mato.value||0).toFixed(2), sumber_modal_sebelumnya.value, bl.toFixed(2), hemat, status_verifikasi_lapangan.value].join(",");
+      const rows = loadRows(); rows.push(row); localStorage.setItem(STORAGE_KEY, JSON.stringify(rows)); render();
+      m.textContent = "Tersimpan offline (" + rows.length + " baris). Penghematan: " + hemat + "%";
+    }
+    function downloadCsv() { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([buildCsv()], { type: "text/csv" })); a.download = "data_lapangan_riil.csv"; a.click(); }
+    render();
+  </script>
+</body>
+</html>

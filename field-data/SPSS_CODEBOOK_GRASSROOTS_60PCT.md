@@ -34,3 +34,17 @@
 1. **Statistik Deskriptif & Distribusi Spasial:** Frekuensi penyaluran per koridor wilayah (`koridor_wilayah`), tipologi desa (`tipologi_desa`), dan komposisi aset `QMC⁶` (`kode_aset_qmc6`).
 2. **Uji Beda Berpasangan (*Paired-Samples T-Test* / *Wilcoxon Signed-Rank Test*):** Membandingkan beban biaya pembiayaan/transaksi sebelum (`bunga_beban_lama_pct`) dan sesudah pemanfaatan kliring mikro `QMC⁶` (`0,036%`) pada kelompok petani dan nelayan pesisir.
 3. **Korelasi & Regresi Dampak Koperasi (`MATO` vs. Perputaran Utilitas):** Mengukur hubungan antara pendampingan relawan (`poin_relawan_mato`) terhadap volume transaksi produktif desa (`nominal_aset_unit`).
+## Pemetaan Baseline Makro & Kapasitas Alokasi 60% (`QMC⁶`) untuk Briefing Tim Lapangan
+
+| Indikator Makro & Kapasitas Protokol | Angka Acuan | Keterangan Operasional Tim Lapangan |
+| :--- | :--- | :--- |
+| **Total Penduduk & Desa Indonesia** | **~281,6 Juta Jiwa** / **~75.265 Desa** | Basis sasaran pemerataan akses ekonomi desa petani dan desa nelayan pesisir dari Sabang sampai Merauke. |
+| **Koperasi Aktif Nasional** | **~130.119 Unit Koperasi** | Rasio nasional ~2.164 penduduk per koperasi; tim lapangan memprioritaskan desa yang belum terhubung likuiditas digital harian. |
+| **Total Alokasi Backbone 60% (`QMC⁶`)** | **`9.869.604.420 QMC`** (dari batas `16,449 Miliar QMC`) | Dicetak secara bertahap hanya dengan jaminan cadangan utilitas riil **1:1** (`KOPI`, `EDU`, `JAMU`, `ART`, `FOOD`). |
+| **Proyeksi Kapasitas Rata-Rata per Desa** | **`~131.131,40 QMC / desa`** | Menopang perputaran modal kerja koperasi desa dan warung sembako bertarif **`0,036%`** tanpa bunga maupun jeratan ijon. |
+| **Proyeksi Kapasitas Rata-Rata per Koperasi** | **`~75.850,60 QMC / koperasi`** | Likuiditas kliring mikro harian berbasis dompet *stateless* `UNY` (`ML-DSA-65`). |
+
+### Tiga Fokus Intervensi Utama Tim Lapangan
+1. **Simpul Lumbung Pangan & Hasil Bumi (`KOPI` & `FOOD`):** Mengaktifkan transaksi tunai digital pada koperasi tani dan tempat pelelangan ikan nelayan untuk memutus praktik bayar tunda/ijon tengkulak.
+2. **Simpul Kebutuhan Dasar & Pendidikan (`EDU` & `JAMU`):** Menghubungkan warung desa, sekolah, dan pos kesehatan herbal ke dompet warga `UNY` agar dana bantuan berputar di dalam ekonomi desa.
+3. **Pencatatan Offline-First (`portal/field_survey_collector.html`):** Tim lapangan mencatat setiap penyaluran secara *offline* di ponsel dan mengekspornya ke `field-data/data_lapangan_riil.csv` untuk dianalisis menggunakan `node lab/spss_field_analyzer.js`.
