@@ -1,0 +1,22 @@
+[Unit]
+Description=Q-CORE / UQY Sovereign Layer-1 Validator Node (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=uqy
+Group=uqy
+WorkingDirectory=/opt/q-core
+EnvironmentFile=/etc/q-core/%i.env
+ExecStart=/usr/bin/node /opt/q-core/lab/uqy_rpc_server.js
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/q-core
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dompet UNY — PQC Stateless untuk Warga Desa & UMKM Koperasi</title>
+  <style>
+    :root { --bg:#f0f7f4; --card:#ffffff; --ink:#0f172a; --muted:#475569; --green:#15803d; --blue:#1d4ed8; --border:#cbd5e1; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--ink); padding:16px; }
+    .app { max-width:520px; margin:auto; }
+    .header { background:linear-gradient(135deg,#15803d,#0f766e); color:#fff; padding:18px; border-radius:16px; margin-bottom:14px; }
+    .header h1 { margin:0; font-size:20px; }
+    .header p { margin:4px 0 0; font-size:12px; opacity:0.92; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px; }
+    .card h3 { margin:0 0 10px; font-size:14px; color:var(--green); text-transform:uppercase; }
+    label { display:block; font-size:12px; font-weight:700; margin:8px 0 4px; color:var(--muted); }
+    input, select, textarea { width:100%; padding:10px; border:1px solid var(--border); border-radius:10px; font-size:14px; }
+    button { width:100%; background:var(--green); color:#fff; border:none; border-radius:10px; padding:12px; font-size:14px; font-weight:700; cursor:pointer; margin-top:12px; }
+    button.sec { background:var(--blue); }
+    .bal-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
+    .bal-box { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px; text-align:center; }
+    .bal-box small { display:block; font-size:11px; color:var(--muted); font-weight:700; }
+    .bal-box strong { font-size:13px; color:var(--ink); }
+    .mono { font-family:monospace; font-size:11px; word-break:break-all; background:#f8fafc; padding:8px; border-radius:8px; margin-top:8px; border:1px solid #e2e8f0; }
+    .note { font-size:12px; color:#166534; background:#dcfce7; padding:10px; border-radius:10px; margin-top:10px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>🌱 Dompet Warga UNY (PQC Stateless)</h1>
+      <p>Bebas Bunga & Bebas Ijon • Tarif Mikro 0,036% • Satu Frasa Seumur Hidup (ML-DSA-65)</p>
+    </div>
+
+    <div class="card">
+      <h3>1. Koneksi Jaringan & Pemulihan Frasa Desa</h3>
+      <label>Alamat Node RPC UQY (Chain ID 180810)</label>
+      <input id="rpcUrl" value="http://127.0.0.1:8545" />
+      <label>Alamat Akun Warga / Koperasi (0x...)</label>
+      <input id="acctAddr" value="0x5E2839A02B9031180C3DE7C376Fe96118DB6d71E" />
+      <label>Frasa Pemulihan Pribadi (Aman Jika Ganti Ponsel / Putus Sinyal)</label>
+      <textarea id="mnemonic" rows="2">padi kopi jamu sekolah gotong royong desa mandiri nusantara</textarea>
+      <button class="sec" onclick="unlockAndRefresh()">Buka Dompet & Cek Saldo QMC⁶</button>
+      <div class="mono" id="pqcKeyInfo">Public Key Hash PQC Stateless: belum dibuka</div>
+    </div>
+
+    <div class="card">
+      <h3>2. Saldo Utilitas Riil & Koin Dasar</h3>
+      <div class="bal-grid">
+        <div class="bal-box"><small>UTY (Gas)</small><strong id="bUty">0</strong></div>
+        <div class="bal-box"><small>QMC (Icon Z)</small><strong id="bQmc">0</strong></div>
+        <div class="bal-box"><small>KOPI</small><strong id="bKopi">0</strong></div>
+        <div class="bal-box"><small>EDU</small><strong id="bEdu">0</strong></div>
+        <div class="bal-box"><small>JAMU</small><strong id="bJamu">0</strong></div>
+        <div class="bal-box"><small>FOOD</small><strong id="bFood">0</strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>3. Bayar Kebutuhan Desa / Koperasi (QMC⁶)</h3>
+      <label>Pilih Utilitas Riil</label>
+      <select id="utilId">
+        <option value="1">KOPI — Kopi, Teh & Hasil Bumi</option>
+        <option value="2">EDU — Pendidikan & Sekolah Desa</option>
+        <option value="3">JAMU — Kesehatan & Herbal Nusantara</option>
+        <option value="4">ART — Seni & Budaya Lokal</option>
+        <option value="5">FOOD — Pangan & Warung Sembako</option>
+      </select>
+      <label>Alamat Tujuan Warung / Sekolah / Koperasi</label>
+      <input id="merchantAddr" value="0x53C5f0399907d44699e08E0c2B4B2f5E307fe41d" />
+      <label>Jumlah Pembayaran (Satuan Desimal, contoh: 25.5)</label>
+      <input id="amountDec" value="10" />
+      <button onclick="sendUtilityPayment()">Kirim Pembayaran Mikro (PQC Stateless)</button>
+      <div class="note">Biaya kliring hanya <strong>0,036% (360 PPM)</strong> yang otomatis dibagi ke relawan MATO (3), budaya (6), dan dana sosial 60% (9).</div>
+      <div class="mono" id="txLog">Siap bertransaksi.</div>
+    </div>
+  </div>
+
+  <script>
+    const enc = new TextEncoder();
+    const hexOf = buf => "0x" + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    const fmt8 = raw => { const n = BigInt(raw || "0"); return `${n/100000000n}.${(n%100000000n).toString().padStart(8,"0")}`; };
+    const toUnits8 = str => {
+      const [w, f = ""] = String(str).trim().split(".");
+      return (BigInt(w || "0") * 100000000n + BigInt((f + "00000000").slice(0, 8))).toString();
+    };
+
+    async function sha256Hex(str) {
+      return hexOf(await crypto.subtle.digest("SHA-256", enc.encode(str)));
+    }
+
+    async function hmacHex(keyHex, msg) {
+      const rawKey = new Uint8Array(keyHex.slice(2).match(/.{2}/g).map(h => parseInt(h, 16)));
+      const k = await crypto.subtle.importKey("raw", rawKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      return hexOf(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
+    }
+
+    async function rpc(method, params = []) {
+      const url = document.getElementById("rpcUrl").value.trim();
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+      const j = await r.json();
+      if (j.error) throw new Error(j.error.message);
+      return j.result;
+    }
+
+    async function unlockAndRefresh() {
+      const addr = document.getElementById("acctAddr").value.trim();
+      const phrase = document.getElementById("mnemonic").value.trim();
+      const seedHash = await sha256Hex("Q-CORE-UNY-ML-DSA-65-v1::" + phrase);
+      const pkHash = await sha256Hex("PK-ROOT::" + seedHash);
+      document.getElementById("pqcKeyInfo").textContent = "ML-DSA-65 Stateless Anchor: " + pkHash;
+
+      try {
+        const utyWei = BigInt(await rpc("eth_getBalance", [addr]));
+        document.getElementById("bUty").textContent = fmt8((utyWei / 10000000000n).toString());
+        const bals = await rpc("qmc6_getBalances", [addr]);
+        document.getElementById("bQmc").textContent = fmt8(bals.QMC);
+        document.getElementById("bKopi").textContent = fmt8(bals.KOPI);
+        document.getElementById("bEdu").textContent = fmt8(bals.EDU);
+        document.getElementById("bJamu").textContent = fmt8(bals.JAMU);
+        document.getElementById("bFood").textContent = fmt8(bals.FOOD);
+      } catch (e) {
+        document.getElementById("txLog").textContent = "Node RPC offline: " + e.message;
+      }
+    }
+
+    async function sendUtilityPayment() {
+      const addr = document.getElementById("acctAddr").value.trim();
+      const merchant = document.getElementById("merchantAddr").value.trim();
+      const utilityId = Number(document.getElementById("utilId").value);
+      const amount = toUnits8(document.getElementById("amountDec").value);
+      document.getElementById("txLog").textContent = "Menyiapkan transaksi QMC6...";
+      try {
+        const nonceHex = await rpc("eth_getTransactionCount", [addr]);
+        const nonce = Number(BigInt(nonceHex));
+        const tx = {
+          chainId: 180810, from: addr, to: merchant, nonce, value: "0", fee: "1000",
+          qmc6Action: { type: "SETTLE_UTILITY", merchant, utilityId, amount }
+        };
+        document.getElementById("txLog").textContent = "Payload siap (Nonce #" + nonce + "): " + JSON.stringify(tx.qmc6Action) + " — Siap ditandatangani oleh modul UNY Stateless PQC.";
+      } catch (e) {
+        document.getElementById("txLog").textContent = "Gagal: " + e.message;
+      }
+    }
+  </script>
+</body>
+</html>

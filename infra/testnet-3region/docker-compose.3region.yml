@@ -1,0 +1,83 @@
+services:
+  validator-apac-jkt:
+    build:
+      context: ../..
+      dockerfile: infra/testnet-3region/Dockerfile.node
+    container_name: uqy-apac-jkt-1
+    environment:
+      PORT: "8545"
+      NAME: "APAC-JKT-1"
+      STATE: "/app/data/state_apac_jkt.json"
+      PEERS: "http://validator-apac-sgp:8545,http://validator-uae-dxb:8545,http://validator-eu-fra:8545"
+    ports:
+      - "18545:8545"
+    volumes:
+      - jkt_data:/app/data
+    restart: unless-stopped
+
+  validator-apac-sgp:
+    build:
+      context: ../..
+      dockerfile: infra/testnet-3region/Dockerfile.node
+    container_name: uqy-apac-sgp-2
+    environment:
+      PORT: "8545"
+      NAME: "APAC-SGP-2"
+      STATE: "/app/data/state_apac_sgp.json"
+      PEERS: "http://validator-apac-jkt:8545,http://validator-uae-dxb:8545,http://validator-eu-fra:8545"
+    ports:
+      - "18546:8545"
+    volumes:
+      - sgp_data:/app/data
+    restart: unless-stopped
+
+  validator-uae-dxb:
+    build:
+      context: ../..
+      dockerfile: infra/testnet-3region/Dockerfile.node
+    container_name: uqy-uae-dxb-1
+    environment:
+      PORT: "8545"
+      NAME: "UAE-DXB-1"
+      STATE: "/app/data/state_uae_dxb.json"
+      PEERS: "http://validator-apac-jkt:8545,http://validator-apac-sgp:8545,http://validator-eu-fra:8545"
+    ports:
+      - "18547:8545"
+    volumes:
+      - dxb_data:/app/data
+    restart: unless-stopped
+
+  validator-eu-fra:
+    build:
+      context: ../..
+      dockerfile: infra/testnet-3region/Dockerfile.node
+    container_name: uqy-eu-fra-1
+    environment:
+      PORT: "8545"
+      NAME: "EU-FRA-1"
+      STATE: "/app/data/state_eu_fra.json"
+      PEERS: "http://validator-apac-jkt:8545,http://validator-apac-sgp:8545,http://validator-uae-dxb:8545"
+    ports:
+      - "18548:8545"
+    volumes:
+      - fra_data:/app/data
+    restart: unless-stopped
+
+  octo-portal:
+    image: python:3.12-alpine
+    container_name: uqy-octo-portal
+    working_dir: /portal
+    command: ["python3", "-m", "http.server", "8080", "--bind", "0.0.0.0"]
+    volumes:
+      - ../../portal:/portal:ro
+    ports:
+      - "18080:8080"
+    depends_on:
+      - validator-apac-jkt
+    restart: unless-stopped
+
+volumes:
+  jkt_data:
+  sgp_data:
+  dxb_data:
+  fra_data:
