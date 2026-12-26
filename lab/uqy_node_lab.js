@@ -3,6 +3,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { verifyWOTS, sha256Hex, hashChain } = require("./pqc_research_module");
 const { verifyStatelessPQC } = require("./uny_stateless_pqc");
+const { SparseMerkleStateDB } = require("./uqy_merkle_state_db");
 const { NativeQMC6Engine, ASSET_REGISTRY } = require("./qmc6_native_module");
 
 const genesisPath = path.join(__dirname, "../genesis/uqy_genesis.json");
@@ -16,7 +17,7 @@ const ALLOWED_METHODS = new Set([
   "eth_chainId", "eth_blockNumber", "eth_getBalance", "eth_call",
   "eth_sendRawTransaction", "eth_getTransactionCount", "net_version",
   "web3_clientVersion", "uqy_getPqcKeyHash", "uqy_getStateRoot", "uqy_bindPqcKey",
-  "qmc6_getBalances", "qmc6_verifySolvency", "qmc6_getMatoState",
+  "qmc6_getBalances", "qmc6_verifySolvency", "qmc6_getMatoState", "uqy_getMerkleProof", "eth_getProof",
 ]);
 
 class UQYNodeLab {
@@ -73,6 +74,39 @@ class UQYNodeLab {
   computeTxSigningHash(tx) { return "0x" + crypto.createHash("sha256").update(this.canonicalizeTx(tx)).digest("hex"); }
   computeDeterministicTxHash(tx) {
     return "0x" + crypto.createHash("sha256").update(JSON.stringify({ core: this.canonicalizeTx(tx), pqcSignature: tx.pqcSignature || [] })).digest("hex");
+  }
+
+
+  buildSparseMerkleTree() {
+    const smt = new SparseMerkleStateDB();
+    for (const [addr, acc] of this.accounts.entries()) {
+      smt.set(`account:${addr.toLowerCase()}`, JSON.stringify({
+        balance: acc.balance.toString(),
+        nonce: acc.nonce.toString(),
+        pqcPublicKeyHash: acc.pqcPublicKeyHash || null,
+      }));
+    }
+    for (const [k, bal] of this.qmc6.balances.entries()) {
+      smt.set(`qmc6:${k.toLowerCase()}`, bal.toString());
+    }
+    return smt;
+  }
+
+  getMerkleProof(address, qmc6AssetId = null) {
+    const norm = String(address || "").toLowerCase();
+    if (!this.isValidAddress(norm)) throw new Error("INVALID_ADDRESS");
+    const smt = this.buildSparseMerkleTree();
+    const merkleStateRoot = smt.computeRoot();
+    const key = (qmc6AssetId === null || qmc6AssetId === undefined)
+      ? `account:${norm}`
+      : `qmc6:${norm}:${Number(qmc6AssetId)}`;
+    const proof = smt.generateProof(key);
+    return {
+      blockNumber: "0x" + BigInt(this.blocks.length - 1).toString(16),
+      stateRoot: this.blocks[this.blocks.length - 1].stateRoot,
+      merkleStateRoot,
+      proof,
+    };
   }
 
   computeStateRoot() {
@@ -196,6 +230,25 @@ class UQYNodeLab {
           break;
         }
         case "qmc6_getMatoState": result = this.qmc6.exportState(); break;
+        case "uqy_getMerkleProof": {
+          result = this.getMerkleProof(params[0], params[1] !== undefined ? params[1] : null);
+          break;
+        }
+        case "eth_getProof": {
+          const mp = this.getMerkleProof(params[0], null);
+          const acc = this.getAccount(params[0]);
+          result = {
+            address: String(params[0]).toLowerCase(),
+            balance: "0x" + (acc.balance * 10000000000n).toString(16),
+            nonce: "0x" + acc.nonce.toString(16),
+            codeHash: "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
+            storageHash: mp.merkleStateRoot,
+            accountProof: mp.proof.siblings,
+            storageProof: [],
+            merkleProofPayload: mp.proof,
+          };
+          break;
+        }
         case "eth_call": result = "0x"; break;
         case "eth_sendRawTransaction": {
           const raw = params[0];
