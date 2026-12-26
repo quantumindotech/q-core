@@ -12,7 +12,7 @@ const SUITES = [
   { id: "GATE-3-RPC",   name: "Gate 3 RPC: Light-Client Merkle Proofs (3 assertions)", file: "gate3_rpc_proof.test.js" },
   { id: "GATE-4-P2P",   name: "Gate 4: AES-256-GCM P2P & Priority Mempool (4 assertions)", file: "gate4_p2p_firewall.test.js" },
   { id: "GATE-6-OCTO",  name: "Gate 6: OCTO-Sentinel Read-Only Audit (3 assertions)", file: "gate6_octo_audit.test.js" },
-  { id: "INFRA-PORTAL", name: "3-Region Docker/systemd & UNY Wallet Validation (2 assertions)", file: "gate_infra_portal.test.js" },
+  { id: "INFRA-PORTAL", name: "3-Region Infra, UNY Wallet Signing & Runbook (3 assertions)", file: "gate_infra_portal.test.js" },
   { id: "TESTNET-3REG", name: "3-Region (APAC/UAE/EU) Incentivized Testnet E2E (4 assertions)", file: "testnet_3region_e2e.test.js" },
 ];
 
@@ -42,5 +42,5 @@ for (const s of SUITES) {
 
 const totalMs = Date.now() - startAll;
 console.log("------------------------------------------------------------------------");
-console.log(`🎉 ALL ${passed}/${SUITES.length} VERIFICATION SUITES (55 ASSERTIONS) PASSED IN ${totalMs} ms!`);
+console.log(`🎉 ALL ${passed}/${SUITES.length} VERIFICATION SUITES (56 ASSERTIONS) PASSED IN ${totalMs} ms!`);
 console.log("========================================================================");

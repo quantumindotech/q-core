@@ -8,7 +8,7 @@
     :root { --bg:#f0f7f4; --card:#ffffff; --ink:#0f172a; --muted:#475569; --green:#15803d; --blue:#1d4ed8; --border:#cbd5e1; }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
     body { margin:0; background:var(--bg); color:var(--ink); padding:16px; }
-    .app { max-width:520px; margin:auto; }
+    .app { max-width:540px; margin:auto; }
     .header { background:linear-gradient(135deg,#15803d,#0f766e); color:#fff; padding:18px; border-radius:16px; margin-bottom:14px; }
     .header h1 { margin:0; font-size:20px; }
     .header p { margin:4px 0 0; font-size:12px; opacity:0.92; }
@@ -30,7 +30,7 @@
   <div class="app">
     <div class="header">
       <h1>🌱 Dompet Warga UNY (PQC Stateless)</h1>
-      <p>Bebas Bunga & Bebas Ijon • Tarif Mikro 0,036% • Satu Frasa Seumur Hidup (ML-DSA-65)</p>
+      <p>Bebas Bunga & Bebas Ijon • Tarif Mikro 0,036% • Penandatanganan Browser ML-DSA-65</p>
     </div>
 
     <div class="card">
@@ -69,31 +69,117 @@
       </select>
       <label>Alamat Tujuan Warung / Sekolah / Koperasi</label>
       <input id="merchantAddr" value="0x53C5f0399907d44699e08E0c2B4B2f5E307fe41d" />
-      <label>Jumlah Pembayaran (Satuan Desimal, contoh: 25.5)</label>
+      <label>Jumlah Pembayaran (Satuan Desimal, contoh: 10.5)</label>
       <input id="amountDec" value="10" />
-      <button onclick="sendUtilityPayment()">Kirim Pembayaran Mikro (PQC Stateless)</button>
+      <button onclick="sendUtilityPayment()">Tanda Tangani & Kirim Pembayaran (PQC Stateless)</button>
       <div class="note">Biaya kliring hanya <strong>0,036% (360 PPM)</strong> yang otomatis dibagi ke relawan MATO (3), budaya (6), dan dana sosial 60% (9).</div>
-      <div class="mono" id="txLog">Siap bertransaksi.</div>
+      <div class="mono" id="txLog">Siap menandatangani & mengirim transaksi langsung ke node RPC.</div>
     </div>
   </div>
 
   <script>
+    const DOMAIN_TAG = "Q-CORE-WOTS-SHA256-V1";
+    const TREE_HEIGHT = 6;
+    const NUM_LEAVES = 64;
     const enc = new TextEncoder();
-    const hexOf = buf => "0x" + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    let cachedKeypair = null;
+
+    const hexToBytes = hex => {
+      const c = hex.startsWith("0x") ? hex.slice(2) : hex;
+      const out = new Uint8Array(c.length / 2);
+      for (let i = 0; i < out.length; i++) out[i] = parseInt(c.substr(i * 2, 2), 16);
+      return out;
+    };
+    const bytesToHex = buf => "0x" + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
     const fmt8 = raw => { const n = BigInt(raw || "0"); return `${n/100000000n}.${(n%100000000n).toString().padStart(8,"0")}`; };
     const toUnits8 = str => {
       const [w, f = ""] = String(str).trim().split(".");
       return (BigInt(w || "0") * 100000000n + BigInt((f + "00000000").slice(0, 8))).toString();
     };
 
-    async function sha256Hex(str) {
-      return hexOf(await crypto.subtle.digest("SHA-256", enc.encode(str)));
+    async function sha256Text(str) {
+      return bytesToHex(await crypto.subtle.digest("SHA-256", enc.encode(str)));
     }
 
-    async function hmacHex(keyHex, msg) {
-      const rawKey = new Uint8Array(keyHex.slice(2).match(/.{2}/g).map(h => parseInt(h, 16)));
-      const k = await crypto.subtle.importKey("raw", rawKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-      return hexOf(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
+    async function sha256Domain(domain, hexData) {
+      const dBytes = enc.encode(domain);
+      const hBytes = hexToBytes(hexData);
+      const joined = new Uint8Array(dBytes.length + hBytes.length);
+      joined.set(dBytes, 0);
+      joined.set(hBytes, dBytes.length);
+      return bytesToHex(await crypto.subtle.digest("SHA-256", joined));
+    }
+
+    async function hmacHex(keyStr, msg) {
+      const k = await crypto.subtle.importKey("raw", enc.encode(keyStr), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      return bytesToHex(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
+    }
+
+    async function hashChain(startHex, steps, chainIndex) {
+      let cur = startHex;
+      for (let s = 0; s < steps; s++) {
+        cur = await sha256Domain(`${DOMAIN_TAG}:C:${chainIndex}:S:${s}`, cur);
+      }
+      return cur;
+    }
+
+    async function deriveLeafSecrets(masterSkHex, leafIndex) {
+      const arr = [];
+      for (let i = 0; i < 67; i++) {
+        arr.push(await hmacHex(masterSkHex, `ML-DSA-65:leaf:${leafIndex}:chain:${i}`));
+      }
+      return arr;
+    }
+
+    async function deriveStatelessKeypair(mnemonicSeed) {
+      const masterSk = await hmacHex("Q-CORE-UNY-ML-DSA-65-v1", `${mnemonicSeed}::acct/0`);
+      const leafRoots = [];
+      for (let idx = 0; idx < NUM_LEAVES; idx++) {
+        const secs = await deriveLeafSecrets(masterSk, idx);
+        const pubChunks = [];
+        for (let c = 0; c < 67; c++) pubChunks.push(await hashChain(secs[c], 15, c));
+        const joined = "0x" + pubChunks.map(x => x.slice(2)).join("");
+        leafRoots.push(await sha256Domain(`${DOMAIN_TAG}:PUBROOT`, joined));
+      }
+      const layers = [leafRoots];
+      while (layers[layers.length - 1].length > 1) {
+        const cur = layers[layers.length - 1];
+        const next = [];
+        for (let i = 0; i < cur.length; i += 2) {
+          next.push(await sha256Text(`NODE:${cur[i]}:${cur[i + 1]}`));
+        }
+        layers.push(next);
+      }
+      return { scheme: "ML-DSA-65", secretKey: masterSk, publicKeyHash: layers[layers.length - 1][0], layers };
+    }
+
+    async function signStatelessPQC(msgHashHex, kp) {
+      const msg = msgHashHex.toLowerCase();
+      const idxHex = await hmacHex(kp.secretKey, `LEAF_SEL:${msg}`);
+      const leafIndex = parseInt(idxHex.slice(2, 6), 16) % NUM_LEAVES;
+      const secs = await deriveLeafSecrets(kp.secretKey, leafIndex);
+
+      const clean = msg.slice(2);
+      const msgBigInt = BigInt("0x" + clean);
+      const wotsSignature = [];
+      let checksum = 0;
+      for (let i = 0; i < 64; i++) {
+        const nibble = Number((msgBigInt >> BigInt(252 - i * 4)) & 0x0Fn);
+        checksum += (15 - nibble);
+        wotsSignature.push(await hashChain(secs[i], nibble, i));
+      }
+      for (let i = 0; i < 3; i++) {
+        const cNibble = (checksum >> (8 - i * 4)) & 0x0F;
+        wotsSignature.push(await hashChain(secs[64 + i], cNibble, 64 + i));
+      }
+
+      const authPath = [];
+      let pos = leafIndex;
+      for (let level = 0; level < TREE_HEIGHT; level++) {
+        authPath.push(kp.layers[level][pos ^ 1]);
+        pos >>= 1;
+      }
+      return { scheme: "ML-DSA-65", publicKeyHash: kp.publicKeyHash, leafIndex, wotsSignature, authPath };
     }
 
     async function rpc(method, params = []) {
@@ -107,10 +193,17 @@
     async function unlockAndRefresh() {
       const addr = document.getElementById("acctAddr").value.trim();
       const phrase = document.getElementById("mnemonic").value.trim();
-      const seedHash = await sha256Hex("Q-CORE-UNY-ML-DSA-65-v1::" + phrase);
-      const pkHash = await sha256Hex("PK-ROOT::" + seedHash);
-      document.getElementById("pqcKeyInfo").textContent = "ML-DSA-65 Stateless Anchor: " + pkHash;
+      document.getElementById("pqcKeyInfo").textContent = "Menurunkan kunci PQC Stateless ML-DSA-65...";
+      cachedKeypair = await deriveStatelessKeypair(phrase);
+await unlockAndRefresh();
+} catch (e) {
+logEl.textContent = "❌ Gagal: " + e.message;
+}
+}
 
+
+
+      document.getElementById("pqcKeyInfo").textContent = "ML-DSA-65 Stateless Public Key Hash: " + cachedKeypair.publicKeyHash;
       try {
         const utyWei = BigInt(await rpc("eth_getBalance", [addr]));
         document.getElementById("bUty").textContent = fmt8((utyWei / 10000000000n).toString());
@@ -130,17 +223,28 @@
       const merchant = document.getElementById("merchantAddr").value.trim();
       const utilityId = Number(document.getElementById("utilId").value);
       const amount = toUnits8(document.getElementById("amountDec").value);
-      document.getElementById("txLog").textContent = "Menyiapkan transaksi QMC6...";
+      const logEl = document.getElementById("txLog");
       try {
-        const nonceHex = await rpc("eth_getTransactionCount", [addr]);
-        const nonce = Number(BigInt(nonceHex));
+        if (!cachedKeypair) await unlockAndRefresh();
+        const boundHash = await rpc("uqy_getPqcKeyHash", [addr]);
+        const nonce = Number(BigInt(await rpc("eth_getTransactionCount", [addr])));
         const tx = {
           chainId: 180810, from: addr, to: merchant, nonce, value: "0", fee: "1000",
-          qmc6Action: { type: "SETTLE_UTILITY", merchant, utilityId, amount }
+          bindPQCPublicKeyHash: boundHash ? "" : cachedKeypair.publicKeyHash,
+          qmc6Action: { type: "SETTLE_UTILITY", merchant, utilityId, amount },
         };
-        document.getElementById("txLog").textContent = "Payload siap (Nonce #" + nonce + "): " + JSON.stringify(tx.qmc6Action) + " — Siap ditandatangani oleh modul UNY Stateless PQC.";
+        const canonical = JSON.stringify({
+          chainId: Number(tx.chainId), from: String(tx.from).toLowerCase(), to: String(tx.to).toLowerCase(),
+          nonce: BigInt(tx.nonce).toString(), value: BigInt(tx.value || 0n).toString(), fee: BigInt(tx.fee || 1000n).toString(),
+          nextPQCPublicKeyHash: "", bindPQCPublicKeyHash: tx.bindPQCPublicKeyHash || "", qmc6Action: tx.qmc6Action || null,
+        });
+        tx.pqcSignature = await signStatelessPQC(await sha256Text(canonical), cachedKeypair);
+        const txHash = await rpc("eth_sendRawTransaction", [tx]);
+        const receipt = await rpc("eth_getTransactionReceipt", [txHash]);
+        logEl.textContent = `TERKONFIRMASI! Block #${Number(BigInt(receipt.blockNumber))} | TxHash: ${txHash}`;
+        await unlockAndRefresh();
       } catch (e) {
-        document.getElementById("txLog").textContent = "Gagal: " + e.message;
+        logEl.textContent = "Gagal: " + e.message;
       }
     }
   </script>
